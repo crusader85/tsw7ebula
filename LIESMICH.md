@@ -1,7 +1,7 @@
-# EBuLa ICE 4 – Train Sim World 7 (Version 1.0.0)
+# EBuLa für Train Sim World 7 (Version 1.0.1)
 
-Eine **inoffizielle** EBuLa-Anzeige für den **DB BR 412 (ICE 4)**, entwickelt auf **Nürnberg – Würzburg**.
-Sie erscheint auf dem EBuLa-Display im Führerstand, im Look des ICE 4 (blaue Oberfläche, klassische DB-EBuLa-Tabelle).
+Eine **inoffizielle** EBuLa-Anzeige für mehrere DB-Fahrzeuge, entwickelt auf **Nürnberg – Würzburg** und getestet auf weiteren Strecken (siehe Tabelle).
+Sie erscheint auf dem EBuLa-Display im Führerstand, jeweils an die Farben des Fahrzeugs angepasst (klassische DB-EBuLa-Tabelle).
 
 > **Wichtig:** Das ist **nicht die Original-EBuLa** und kein fertiger Streckenfahrplan. Die Mod arbeitet mit den Daten, die das Spiel liefert (Fahrplanhalte, Betriebsstellen im Streckenumfeld, Geschwindigkeitsbeschränkungen voraus, Uhrzeit). Dadurch sind Kilometerangaben **relativ** („in x km"), und es erscheinen nur die Betriebsstellen, die das Spiel meldet – nicht jede Zeile der echten Papier-/Digital-EBuLa.
 
@@ -10,9 +10,22 @@ Sie erscheint auf dem EBuLa-Display im Führerstand, im Look des ICE 4 (blaue Ob
 - Tabelle von unten nach oben gelesen (wie im echten Gerät): Entfernung, Geschwindigkeitsband mit Balken und Zahlen, Betriebsstellen und Halte mit Ankunft/Abfahrt (Soll)
 - Statuszeile: nächster Halt, Soll-Ankunft und Restzeit (negativ = verspätet)
 - Optional: Zeile „Signal" mit Entfernung zum nächsten Signal
+- Auf BR 412 und BR 101 bei aktiver LZB: Kopfzeile „LZB 100 in 2,9 km" (Ziel-Geschwindigkeit und -Entfernung)
+- Geschwindigkeitsband zeigt auch Signal- und Streckenlimits aus der HUD-Leiste (z. B. 80) und kappt Werte über der Höchstgeschwindigkeit des Fahrzeugs
+
+## Unterstützte Fahrzeuge
+| Fahrzeug | Strecke (getestet) | Stand |
+|---|---|---|
+| **BR 412 (ICE 4)** | Nürnberg – Würzburg | getestet, Referenzfahrzeug |
+| **BR 101** | Nürnberg – Ingolstadt | getestet: Live-Daten, LZB-Anzeige, Höchstgeschwindigkeit 200 km/h |
+| **ICE 1 (BR 401)** | Frankfurt-Szenario, Nürnberg – Ingolstadt | getestet: eigenes Farbschema, Display wird auf die Größe angepasst, Uhr aus dem Tacho-Display |
+| **S-Bahn BR 430/431** | Frankfurt S-Bahn | in Erprobung: EBuLa mit Live-Daten und dunklem Farbschema läuft; die Uhr in der Kopfzeile bleibt dort leer |
+| ICE 3 (BR 403) | – | nicht unterstützt: der Zug hat im Spiel kein EBuLa-Display |
+
+Andere Fahrzeuge können ebenfalls funktionieren, wenn das Spiel dort dieselbe EBuLa-Routine verwendet. Das ist nicht getestet. Wenn du es ausprobierst: gern einen Screenshot (und das Fahrzeug) als Issue auf GitHub posten, dann passe ich das Aussehen passend an.
 
 ## Voraussetzungen
-- Train Sim World 7 (PC: Xbox/Game Pass, Steam oder Epic), Route Nürnberg – Würzburg und BR 412
+- Train Sim World 7 (PC: Xbox/Game Pass, Steam oder Epic) und eines der oben genannten Fahrzeuge
 - **UE4SS** (Lua-Mod-Loader), einmalig – siehe unten
 - Getestet mit: Xbox-/Game-Pass-Version und UE4SS v4.0.0. Steam/Epic: sollte funktionieren, ist aber noch nicht getestet.
 - Konsolen (Xbox Series, PlayStation) werden nicht unterstützt.
@@ -23,15 +36,15 @@ Sie erscheint auf dem EBuLa-Display im Führerstand, im Look des ICE 4 (blaue Ob
    - Steam/Epic: `…\Train Sim World 7\WindowsNoEditor\TS2Prototype\Binaries\Win64`
    Danach liegen dort `dwmapi.dll` und der Ordner `ue4ss`. Das Spiel einmal starten und beenden.
 2. ZIP dieser Mod entpacken und **`Installieren.bat`** doppelklicken. Der Installer findet den Spielordner selbst (sonst fragt er danach) und kopiert die Mod.
-3. Spiel starten, BR 412 laden. Nach ein paar Sekunden baut sich die EBuLa von selbst auf.
+3. Spiel starten, ein unterstütztes Fahrzeug laden. Nach ein paar Sekunden baut sich die EBuLa von selbst auf.
 
 **Manuelle Installation:** Ordner `mod\EBuLa` nach `…\ue4ss\Mods\` kopieren (die leere Datei `enabled.txt` im Ordner aktiviert die Mod).
 
 ## Bedienung
 | Aktion | Wirkung |
 |---|---|
-| (nichts) | Autostart, sobald ein BR-412-Display und Live-Daten da sind |
-| Taste **i** auf der EBuLa | Signalzeile ein/aus (Standard: aus) |
+| (nichts) | Autostart, sobald ein EBuLa-Display und Live-Daten da sind |
+| Taste **i** auf der EBuLa | Signalzeile ein/aus (Standard: aus); auf der BR 101 simuliert das Spiel die Taste nicht, dort **Strg+Alt+S** nutzen |
 | **Strg+Alt+S** | wie Taste „i" |
 | **Strg+F5** | EBuLa manuell neu aufbauen (falls sie einmal fehlt) |
 
@@ -43,11 +56,14 @@ Nach einem Wechsel der Außenkamera oder dem Neuladen des Szenarios baut sich di
 ## Bekannte Einschränkungen
 - Kilometer sind relativ zur aktuellen Position, nicht absolut wie auf der echten EBuLa.
 - Nur der Nahbereich liefert Betriebsstellen; weiter entfernte Halte erscheinen mit der Entfernung, die das Spiel-HUD angibt.
-- Entwickelt und getestet nur mit dem BR 412 auf Nürnberg – Würzburg; andere Strecken/Fahrtrichtungen können Lücken zeigen.
+- Entwickelt vor allem auf Nürnberg – Würzburg; andere Strecken und Fahrtrichtungen können Lücken zeigen.
+- Die Schrift ist auf einzelnen Displays (z. B. BR 430) weicher als im Original, die Auflösung der Anzeige lässt sich nicht erhöhen.
+- Die LZB-Zeile erscheint nur, wo das Spiel LZB-Daten liefert (BR 412, BR 101); beim ICE 1 ist sie nicht belegt.
+- Auf mehrgleisigen Strecken kann die Fahrzeugerkennung kurz danebenliegen; sie korrigiert sich nach einigen Sekunden.
 - Nach Spiel-Updates kann sich intern etwas ändern, dann ist ein Mod-Update nötig.
 
 ## Fehlersuche
-- **Nichts erscheint:** Strg+F5 drücken. Prüfen, ob in `ue4ss\UE4SS.log` die Zeile `[EBuLa] v1.0.0 geladen` steht. Fehlt sie, ist UE4SS oder die Mod nicht korrekt installiert.
+- **Nichts erscheint:** Strg+F5 drücken. Prüfen, ob in `ue4ss\UE4SS.log` die Zeile `[EBuLa] v1.0.1 geladen` steht. Fehlt sie, ist UE4SS oder die Mod nicht korrekt installiert.
 - **UE4SS-Konsolenfenster stört:** In `ue4ss\UE4SS-settings.ini` den Wert `GuiConsoleVisible = 0` setzen.
 - **Spiel startet nicht mehr nach einem Update:** Mod/UE4SS vorübergehend entfernen (`dwmapi.dll` umbenennen) und auf ein Update warten.
 

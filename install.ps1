@@ -1,4 +1,4 @@
-﻿# EBuLa ICE 4 fuer Train Sim World 7 - Installer
+﻿# EBuLa fuer Train Sim World 7 - Installer
 # Aufruf: Installieren.bat (Doppelklick) oder  powershell -ExecutionPolicy Bypass -File install.ps1 [-Uninstall] [-GameDir "Pfad"]
 param(
     [switch]$Uninstall,
@@ -60,7 +60,7 @@ function Find-GameDirs {
 }
 
 Say ""
-Say "=== EBuLa ICE 4 fuer Train Sim World 7 ===" Cyan
+Say "=== EBuLa fuer Train Sim World 7 ===" Cyan
 Say ""
 
 if ($GameDir -eq "") {
@@ -118,7 +118,7 @@ if ($Uninstall) {
         Say "Eintrag in mods.txt entfernt." Green
     }
     Say ""
-    Say "Fertig. EBuLa ICE 4 wurde deinstalliert (UE4SS bleibt installiert)." Green
+    Say "Fertig. EBuLa wurde deinstalliert (UE4SS bleibt installiert)." Green
     exit 0
 }
 
@@ -146,7 +146,7 @@ if (Test-Path $ModsTxt) {
 
 Say ""
 Say "Fertig! So geht es weiter:" Cyan
-Say "  1. Train Sim World 7 starten, BR 412 (ICE 4) auf einer Strecke/einem Szenario laden."
+Say "  1. Train Sim World 7 starten, ein unterstuetztes Fahrzeug (BR 412, BR 101, ICE 1, BR 430/431) laden."
 Say "  2. Die EBuLa baut sich nach ein paar Sekunden von selbst auf."
 Say "  3. Falls nicht: Strg+F5. Taste 'i' auf der EBuLa schaltet die Signalzeile um."
 Say ""

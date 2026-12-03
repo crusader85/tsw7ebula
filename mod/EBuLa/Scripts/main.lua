@@ -1,9 +1,9 @@
--- EBuLa fuer den DB BR 412 (ICE 4) in Train Sim World 7
+-- EBuLa fuer mehrere Fahrzeuge (BR 412 ICE 4, BR 101, ICE 1 BR 401, S-Bahn BR 430/431) in Train Sim World 7
 -- Inoffizielle Mod, KEIN Original der DB-EBuLa: sie nutzt nur die Daten, die das Spiel liefert.
 -- Bedienung: startet automatisch. Strg+F5 = EBuLa manuell neu aufbauen.
 --            Taste "i" auf der EBuLa (oder Strg+Alt+S) = Signalzeile ein/aus.
 -- Debug-Tasten (Dumps, Sonde) nur mit DEBUG = true.
-EBULA_VERSION = "1.0.0"
+EBULA_VERSION = "1.0.1"
 local DEBUG = false
 
 local RADIUS_CM = 600
@@ -146,12 +146,17 @@ local function findEbulaComponent()
     local camLoc = getCameraLocation()
     local best, bestD = nil, nil
     for _, c in ipairs(comps) do
-        if c:IsValid() and string.find(string.lower(c:GetFullName()), "ebula", 1, true) then
-            local d = 0
-            if camLoc then
-                d = safe(function() return dist(c:K2_GetComponentLocation(), camLoc) end, 1e9)
+        if c:IsValid() then
+            local ln = string.lower(c:GetFullName())
+            local isE = string.find(ln, "ebula", 1, true)
+                or (string.find(ln, "br101", 1, true) and string.find(ln, "f_display_r", 1, true))
+            if isE then
+                local d = 0
+                if camLoc then
+                    d = safe(function() return dist(c:K2_GetComponentLocation(), camLoc) end, 1e9)
+                end
+                if not best or d < bestD then best, bestD = c, d end
             end
-            if not best or d < bestD then best, bestD = c, d end
         end
     end
     return best, bestD
@@ -280,8 +285,20 @@ end
 
 local function getEbulaPage(uw)
     local ns = safe(function() return uw.MainPage_NamedSlot end, nil)
-    if not ns or not ns:IsValid() then return nil end
-    return safe(function() return ns:GetChildAt(0) end, nil)
+    if ns and ns:IsValid() then
+        return safe(function() return ns:GetChildAt(0) end, nil)
+    end
+    -- BR 101: Seitenumschalter "WidgetPages", Seite WBP_SFS_DB_BR101_DD_Ebula
+    local wp = safe(function() return uw.WidgetPages end, nil)
+    if wp and wp:IsValid() then
+        return safe(function() return wp:GetChildAt(0) end, nil)
+    end
+    -- ICE 1 (BR 401): PageSwitcher des PageContainerBase, Seite KWG_DB_ICE1_Ebula
+    local ps = safe(function() return uw.PageSwitcher end, nil)
+    if ps and ps:IsValid() then
+        return safe(function() return ps:GetChildAt(0) end, nil)
+    end
+    return nil
 end
 
 -- Jeden leeren Slot (A3, B1, B2) mit seinem Namen beschriften.
@@ -552,6 +569,11 @@ local function runBuildTable()
     local cpClass = StaticFindObject("/Script/UMG.CanvasPanel")
     local canvas = StaticConstructObject(cpClass, tree, uname("EBuLaCanvas"))
     local oslot = root:AddChild(canvas)
+    safe(function()   -- BR 101: Wurzel ist ein CanvasPanel -> volle Flaeche
+        oslot:SetAnchors({ Minimum = { X = 0, Y = 0 }, Maximum = { X = 1, Y = 1 } })
+        oslot:SetOffsets({ Left = 0, Top = 0, Right = 0, Bottom = 0 })
+        return true
+    end)
     safe(function() oslot:SetHorizontalAlignment(0) return true end)
     safe(function() oslot:SetVerticalAlignment(0) return true end)
     ebulaCanvas = canvas
@@ -668,6 +690,14 @@ local THEMES = {
                 YELLOW = { 0.045, 0.19, 0.43 }, GREY = { 0.20, 0.45, 0.70 },
                 ACCENT = { 0.11, 0.38, 0.62 } },
 }
+-- ICE 1: das Display ist deutlich heller beleuchtet; Farben abgedunkelt, damit es wie das linke ICE-1-Display wirkt
+THEMES.ice1 = { BG = { 0.0025, 0.0075, 0.016 }, BLACK = { 0.28, 0.29, 0.31 },
+                YELLOW = { 0.02, 0.06, 0.16 }, GREY = { 0.04, 0.09, 0.20 },
+                ACCENT = { 0.056, 0.105, 0.27 } }
+-- S-Bahn BR 430/431: die anderen Displays sind schwarz mit weisser Schrift; die EBuLa leuchtet hell, daher stark abgedunkelt
+THEMES.br430 = { BG = { 0.0005, 0.0007, 0.0014 }, BLACK = { 0.30, 0.30, 0.31 },
+                 YELLOW = { 0.006, 0.008, 0.016 }, GREY = { 0.05, 0.05, 0.06 },
+                 ACCENT = { 0.012, 0.05, 0.12 } }
 local TH = THEMES[THEME] or THEMES.classic
 
 local E = {
@@ -685,6 +715,15 @@ local E = {
     X_AN_R  = 560,  X_AB_R = 634,
 }
 E.RH = (E.T_BOT - E.T_TOP) / E.NROWS
+
+-- Farbschema je nach Fahrzeug (Standard: Thema oben; ICE 1: eigenes, dunkleres)
+local function applyTheme(compName)
+    local t = THEMES[THEME] or THEMES.classic
+    if compName and compName:find("ICE1", 1, true) and THEMES.ice1 then t = THEMES.ice1 end
+    if compName and (compName:find("BR430", 1, true) or compName:find("BR431", 1, true)) then t = THEMES.br430 end
+    E.BG, E.BLACK, E.YELLOW, E.GREY, E.ACCENT = t.BG, t.BLACK, t.YELLOW, t.GREY, t.ACCENT
+    E.isIce1 = (t == THEMES.ice1)
+end
 
 local ebula = { canvas = nil, dateText = nil, timeText = nil, page = nil }
 
@@ -775,6 +814,26 @@ local function buildEbula(page, data)
     local tree = page.WidgetTree
     local root = tree.RootWidget
     local tpl = safe(function() return page.Date end, nil)
+    if not (tpl and tpl:IsValid()) then tpl = safe(function() return page.WBP_Date_112.Date end, nil) end
+    if not (tpl and tpl:IsValid()) then
+        -- keine Uhr/Datum auf der Seite (z.B. ICE 1): Schrift von einem beliebigen Text des Fahrzeugs borgen
+        if not (ebula.fontTpl and safe(function() return ebula.fontTpl:IsValid() end, false)) then
+            ebula.fontTpl = nil
+            local cnt = 0
+            for pass = 1, 2 do
+                for _, t in ipairs(FindAllOf("TextBlock") or {}) do
+                    cnt = cnt + 1
+                    if cnt > 4000 then break end
+                    if t:IsValid() and safe(function() return t.Font.FontObject:IsValid() end, false) then
+                        if pass == 2 or t:GetFullName():find("ICE1", 1, true) then ebula.fontTpl = t break end
+                    end
+                end
+                if ebula.fontTpl then break end
+            end
+            print("[EBuLa] Schrift-Vorlage: " .. (ebula.fontTpl and safe(function() return ebula.fontTpl:GetFullName():sub(-80) end, "?") or "keine") .. "\n")
+        end
+        tpl = ebula.fontTpl
+    end
 
     if ebula.canvas and ebula.canvas:IsValid() then
         safe(function() ebula.canvas:RemoveFromParent() return true end)
@@ -793,7 +852,35 @@ local function buildEbula(page, data)
     safe(function() oslot:SetHorizontalAlignment(0) return true end)
     safe(function() oslot:SetVerticalAlignment(0) return true end)
     ebula.canvas, ebula.page = canvas, page
+    -- Display mit anderer Aufloesung (z.B. ICE 1): Zeichenflaeche auf 640x480 skalieren
+    do
+        local comp = findEbulaComponent()
+        local cfn = comp and safe(function() return comp:GetFullName() end, "") or ""
+        applyTheme(cfn)
+        -- S-Bahn BR 430/431: Aufloesung/Groesse des Displays nicht veraendern (Versuch mit doppelter Aufloesung verhinderte das
+        -- Heranzoomen). Ein aus dem Versuch uebrig gebliebener Zustand (1280x960, halbe Skalierung) wird zurueckgestellt.
+        if comp and (cfn:find("BR430", 1, true) or cfn:find("BR431", 1, true)) then
+            local d0 = safe(function() return comp.DrawSize end, nil)
+            local x0 = d0 and safe(function() return d0.X end, nil)
+            if x0 and math.abs(x0 - 1280) < 1 then
+                local sc = safe(function() return comp.RelativeScale3D end, nil)
+                safe(function() comp:SetDrawSize({ X = 640.0, Y = 480.0 }) return true end)
+                if sc and sc.X and sc.Y and sc.Z then
+                    safe(function() comp:SetRelativeScale3D({ X = sc.X * 2, Y = sc.Y * 2, Z = sc.Z * 2 }) return true end)
+                end
+            end
+        end
+        local ds = comp and safe(function() return comp.DrawSize end, nil)
+        local dx = ds and safe(function() return ds.X end, nil)
+        local dy = ds and safe(function() return ds.Y end, nil)
+        if dx and dy and dx > 0 and dy > 0 and (math.abs(dx - 640) > 1 or math.abs(dy - 480) > 1) then
+            print(string.format("[EBuLa] Display %dx%d -> skaliere x%.2f / y%.2f\n", dx, dy, dx / 640, dy / 480))
+            safe(function() canvas:SetRenderTransformPivot({ X = 0.0, Y = 0.0 }) return true end)
+            safe(function() canvas:SetRenderTransform({ Translation = { X = 0, Y = 0 }, Scale = { X = dx / 640, Y = dy / 480 }, Shear = { X = 0, Y = 0 }, Angle = 0 }) return true end)
+        end
+    end
     ebula.kmLbl, ebula.hdrLbl, ebula.hdrS, ebula.statusLbl, ebula.statusS = {}, nil, nil, nil, nil
+    ebula.lzbLbl, ebula.lzbS = nil, nil
 
     local B = E.BLACK
 
@@ -804,6 +891,7 @@ local function buildEbula(page, data)
     addRect(canvas, tree, 0, E.T_TOP, 640, E.T_BOT - E.T_TOP, E.BG)  -- Tabelle
     addRect(canvas, tree, 0, 416, 448, 30, E.YELLOW)    -- Statuszeile
     addRect(canvas, tree, 450, 416, 190, 30, E.BG)
+    if E.isIce1 then addRect(canvas, tree, 0, 446, 640, 34, E.BG) end   -- ICE 1: Rand unten sonst hell
 
     -- Kopfzeile: Zugnr | Titel | Datum | Uhrzeit
     addRect(canvas, tree, 94, 0, 3, 29, B)
@@ -822,7 +910,15 @@ local function buildEbula(page, data)
         ebula.hdrLbl = addLabel(canvas, tree, tpl, 5, 32, hdr, { size = 11, bold = true })
         ebula.hdrS = hdr
     end
-    addLabel(canvas, tree, tpl, 636, 32, "Nächster Halt: " .. data.naechsterHalt, { size = 11, bold = true, align = "r" })
+    do
+        -- Platz zwischen den Linien: ca. 238 px -> Bahnsteig-/Gleis-Zusatz weglassen, Rest kuerzen
+        local nh = tostring(data.naechsterHalt or "")
+        nh = nh:gsub("%s+[Bb]ahnsteig%s*%d*%s*$", ""):gsub("%s+[Gg]leis%s*%d*%s*$", "")
+        if #nh > 24 then nh = nh:sub(1, 23) .. "." end
+        addLabel(canvas, tree, tpl, 632, 32, "Nächster Halt: " .. nh, { size = 11, bold = true, align = "r" })
+    end
+    ebula.lzbLbl = addLabel(canvas, tree, tpl, 284, 32, (data.lzb and data.lzb ~= "") and data.lzb or " ", { size = 11, bold = true, align = "c" })
+    ebula.lzbS = (data.lzb and data.lzb ~= "") and data.lzb or " "
 
     -- feste Spaltenlinien
     addRect(canvas, tree, 127, E.T_TOP, 2, E.T_BOT - E.T_TOP, B)          -- Band | km
@@ -911,7 +1007,47 @@ end
 local function updateClock()
     if not (ebula.page and ebula.page:IsValid()) then return end
     local d = safe(function() return ebula.page.Date:GetText():ToString() end, nil)
+        or safe(function() return ebula.page.WBP_Date_112.Date:GetText():ToString() end, nil)
     local t = safe(function() return ebula.page.Time:GetText():ToString() end, nil)
+        or safe(function() return ebula.page.WBP_ClockDigital_53.Text:GetText():ToString() end, nil)
+    if not t then
+        -- Seite ohne eigene Uhr (z.B. ICE 1): Uhr-Text eines anderen Displays des Fahrzeugs verwenden
+        local cur = ebula.clockTb
+        local curTx = (cur and safe(function() return cur:IsValid() end, false)) and safe(function() return cur:GetText():ToString() end, nil) or nil
+        if curTx then curTx = curTx:gsub("^(%d%d)%s(%d%d)%s(%d%d)$", "%1:%2:%3") end
+        if not curTx or curTx == "00:00:00" then
+            ebula.clockTb = nil
+            if os.clock() - (ebula.clockFind or -99) > 10 then
+                ebula.clockFind = os.clock()
+                local best, cands = nil, {}
+                -- gezielt nur Instanzen der Uhr-Widgets abfragen (kein Scan ueber alle TextBlocks)
+                for _, cls in ipairs({ "WBP_FSN_DD_ClockDigital_C", "WBP_KWG_DB_ICE1_DD_Clock_C", "WBP_MAG_DD_ClockDigital_C",
+                                       "WBP_KAH_DD_ClockDigital_C", "WBP_ClockDigital_C" }) do
+                    if not best then
+                        local list = safe(function() return FindAllOf(cls) end, nil) or {}
+                        for _, w in ipairs(list) do
+                            if w and w:IsValid() then
+                                local tb = safe(function() return w.Text end, nil)
+                                local tx = tb and safe(function() return tb:GetText():ToString() end, "") or ""
+                                if #cands < 8 then cands[#cands + 1] = cls .. " [" .. tx .. "]" end
+                                tx = tx:gsub("^(%d%d)%s(%d%d)%s(%d%d)$", "%1:%2:%3")
+                                if tx:match("^%d%d:%d%d:%d%d$") and tx ~= "00:00:00" then
+                                    if not best then best = tb end
+                                end
+                            end
+                        end
+                    end
+                end
+                ebula.clockTb = best
+                print("[EBuLa] Uhr-Kandidaten: " .. table.concat(cands, " | ") .. "\n")
+                print("[EBuLa] Uhr-Quelle: " .. (best and safe(function() return best:GetFullName():sub(-80) end, "?") or "keine") .. "\n")
+            end
+        end
+        if ebula.clockTb then
+            t = safe(function() return ebula.clockTb:GetText():ToString() end, nil)
+            if t then t = t:gsub("^(%d%d)%s(%d%d)%s(%d%d)$", "%1:%2:%3") end
+        end
+    end
     if d and ebula.dateText and ebula.dateText:IsValid() then
         local short = d:match(",%s*(.+)$") or d
         if ebula.lastDate ~= short then ebula.lastDate = short ebula.dateText:SetText(FText(short)) end
@@ -990,24 +1126,34 @@ local function initLive()
     local prefix = full:match("%.([%w_]-)_Objectives") or ""
     local tag = full:match("_(Sc%a)_") or ""
     local best
-    for _, d in ipairs(FindAllOf("RouteTimetableDefinition") or {}) do
-        if d:IsValid() then
-            local dn = d:GetFullName():match("%.([%w_]+)$") or ""
-            local dsvcs = safe(function() return d.Services end, nil)
-            local n = dsvcs and arrayCount(dsvcs) or 0
-            if n > 0 and n < 200 then
-                for i = 1, n do
-                    local c = safe(function() return dsvcs[i] end, nil)
-                    if c and safe(function() return c.Name:ToString() end, "") == svcName then
-                        local score = 0
-                        if prefix ~= "" and dn:find(prefix, 1, true) == 1 then score = 2
-                        elseif tag ~= "" and dn:find(tag, 1, true) then score = 1 end
-                        if not best or score > best.score then best = { score = score, svc = c, name = dn } end
-                        break
+    local diag = {}
+    for pass = 1, 2 do
+        local maxN = (pass == 1) and 200 or 5000
+        for _, d in ipairs(FindAllOf("RouteTimetableDefinition") or {}) do
+            if d:IsValid() then
+                local dn = d:GetFullName():match("%.([%w_]+)$") or ""
+                local dsvcs = safe(function() return d.Services end, nil)
+                local n = dsvcs and arrayCount(dsvcs) or 0
+                if pass == 1 then diag[#diag + 1] = dn .. "=" .. n end
+                if n > 0 and n < maxN then
+                    for i = 1, n do
+                        local c = safe(function() return dsvcs[i] end, nil)
+                        if c and safe(function() return c.Name:ToString() end, "") == svcName then
+                            local score = 0
+                            if prefix ~= "" and dn:find(prefix, 1, true) == 1 then score = 2
+                            elseif tag ~= "" and dn:find(tag, 1, true) then score = 1 end
+                            if not best or score > best.score then best = { score = score, svc = c, name = dn } end
+                            break
+                        end
                     end
                 end
             end
         end
+        if best then break end
+    end
+    if not best then
+        print("[EBuLa] Fahrplan-Suche: Dienst='" .. tostring(svcName) .. "' Szenario=" .. full:sub(-80)
+            .. " Definitionen: " .. table.concat(diag, "; "):sub(1, 400) .. "\n")
     end
     if not best then return false, "Dienst nicht gefunden" end
 
@@ -1043,6 +1189,7 @@ local function initLive()
     end
     L.marker, L.markerLoc = nil, nil
     L.pv = nil
+    L.vmax = nil
     L.inited = true
     print("[EBuLa] Live-Fahrplan: " .. #stops .. " Halte aus " .. best.name .. "\n")
     return true
@@ -1148,27 +1295,47 @@ end
 
 -- Spielerfahrzeug: das Fahrzeug, dessen naechstes Limit zur HUD-Leiste passt
 local function playerVehicle(hud)
-    if L.pv and L.pv:IsValid() then return L.pv end
+    -- Spielerfahrzeug: Fahrzeug, dessen Streckenabfrage zur HUD-Leiste passt (die ersten bis zu 2 Limits);
+    -- bei mehreren Treffern das der Kamera naechste. Alle 15 s neu geprueft, solange das HUD Limits zeigt.
+    local now = os.clock()
+    local havePv = L.pv and L.pv:IsValid()
+    if havePv and (now - (L.pvCheck or 0) < 15 or #hud == 0) then return L.pv end
     if #hud == 0 then return nil end
-    if os.clock() - (L.pvFind or 0) < 20 then return nil end
-    L.pvFind = os.clock()
+    if now - (L.pvFind or 0) < 5 then return havePv and L.pv or nil end
+    L.pvFind = now
+    L.pvCheck = now
+    local cam = getCameraLocation()
     local all = FindAllOf("RailVehicleComponent") or {}
-    for pass = 1, 2 do
-        for _, c in ipairs(all) do
-            if c:IsValid() then
-                local nm = safe(function() return c:GetOwner():GetFullName() end, "")
-                if pass == 2 or nm:find("BR412", 1, true) then
-                    local ql = queryLimits(c)
-                    if ql and ql[1] and ql[1].v == hud[1].v and math.abs(ql[1].d - hud[1].d) < 0.03 then
-                        L.pv = c
-                        print("[EBuLa] Spielerfahrzeug: " .. nm .. "\n")
-                        return c
-                    end
+    local best, bestD, bestNm, nMatch = nil, nil, nil, 0
+    for _, c in ipairs(all) do
+        if c:IsValid() then
+            local ql = queryLimits(c)
+            local ok = ql and ql[1] and ql[1].v == hud[1].v and math.abs(ql[1].d - hud[1].d) < 0.03
+            if ok and hud[2] and ql[2] then
+                ok = ql[2].v == hud[2].v and math.abs(ql[2].d - hud[2].d) < 0.05
+            end
+            if ok then
+                nMatch = nMatch + 1
+                local owner = safe(function() return c:GetOwner() end, nil)
+                local loc = owner and safe(function() return owner:K2_GetActorLocation() end, nil)
+                local dd = (cam and loc) and dist(cam, loc) or 1e12
+                if not bestD or dd < bestD then
+                    best, bestD = c, dd
+                    bestNm = owner and safe(function() return owner:GetFullName() end, "") or ""
                 end
             end
         end
     end
-    return nil
+    if best then
+        if best ~= L.pv then
+            L.pv = best
+            L.lzbAt = nil
+            L.vmax = nil
+            print("[EBuLa] Spielerfahrzeug: " .. tostring(bestNm) .. string.format(" (%d Treffer, %.0f cm)", nMatch, bestD) .. "\n")
+        end
+        return L.pv
+    end
+    return havePv and L.pv or nil
 end
 
 local function trackStationsRaw()
@@ -1205,7 +1372,19 @@ local function trackStations()
     local now = os.clock()
     local loc = getCameraLocation()
     if not L.tsList or now - (L.tsAt or 0) > 8 then
-        L.tsList, L.tsAt = trackStationsRaw(), now
+        local raw = trackStationsRaw()
+        local moved0 = (loc and L.tsLoc) and (dist(loc, L.tsLoc) / 100000) or 0
+        -- Halte, die das Spiel gerade nicht mehr liefert, aber noch voraus liegen, behalten (klebend)
+        local have = {}
+        for _, t in ipairs(raw) do have[t.name:lower()] = true end
+        for _, t in ipairs(L.tsList or {}) do
+            local d = t.d - moved0
+            if not have[t.name:lower()] and d > 0.2 and (now - (L.tsAt or 0)) < 120 then
+                raw[#raw + 1] = { name = t.name, d = d }
+            end
+        end
+        table.sort(raw, function(a, b) return a.d < b.d end)
+        L.tsList, L.tsAt = raw, now
         L.tsLoc = loc and { X = loc.X, Y = loc.Y, Z = loc.Z } or nil
         return L.tsList
     end
@@ -1217,6 +1396,63 @@ local function trackStations()
     end
     return out
 end
+
+-- LZB/GNT-Zustand des Spielerfahrzeugs (nur lesen, alle 2 s, gecachte Objekte)
+local function lzbNum(obj, name)
+    local out = {}
+    if not pcall(function() obj[name](obj, out) end) then return nil end
+    for _, v in pairs(out) do
+        if type(v) == "userdata" then v = safe(function() return v:get() end, nil) end
+        if type(v) == "number" then return v end
+    end
+    return nil
+end
+
+local function lzbLive()
+    local now = os.clock()
+    if L.lzbAt and now - L.lzbAt < 2 then return L.lzbText or "" end
+    L.lzbAt = now
+    local text = ""
+    local ok = pcall(function()
+        if not (L.pv and L.pv:IsValid()) then return end
+        local actor = L.pv:GetOwner()
+        if not (actor and actor:IsValid()) then return end
+        local function okObj(o) return o ~= nil and safe(function() return o:IsValid() end, false) end
+        local pzb = safe(function() return actor.PZB_Service_V3 end, nil)
+        if not okObj(pzb) then pzb = safe(function() return actor.PZB_V2 end, nil) end
+        if not okObj(pzb) then pzb = nil end
+        local svc = safe(function() return actor.LZB_Service end, nil)
+        if not okObj(svc) then svc = safe(function() return actor.LZB end, nil) end
+        if not okObj(svc) then svc = nil end
+        local lzb = pzb and safe(function() return pzb.bIsLZB_Active end, nil) == true
+        if not lzb and svc then
+            local o = {}
+            if pcall(function() svc.LZB_GetIsActive(svc, o) end) then
+                for _, v in pairs(o) do
+                    if type(v) == "userdata" then v = safe(function() return v:get() end, nil) end
+                    if v == true then lzb = true end
+                end
+            end
+        end
+        local gnt = pzb and safe(function() return pzb.bIsGNT_Active end, nil) == true
+        local parts = {}
+        if lzb then
+            local t = "LZB"
+            local v = svc and lzbNum(svc, "LZB_GetExpectedTargetSpeed")
+            local d = svc and lzbNum(svc, "LZB_GetTargetSpeedDistance")
+            if v and d and d > 50 and v < 1000 then
+                local km = math.floor(d / 100 + 0.5) / 10
+                t = string.format("LZB %d in %s km", math.floor(v * 3.6 + 0.5), tostring(km):gsub("%.", ","))
+            end
+            parts[#parts + 1] = t
+        end
+        if gnt then parts[#parts + 1] = "GNT" end
+        text = table.concat(parts, "  ")
+    end)
+    L.lzbText = ok and text or ""
+    return L.lzbText
+end
+
 
 local function buildLiveData()
     if not L.inited then return nil end
@@ -1251,14 +1487,82 @@ local function buildLiveData()
 
     -- kommende Tempolimits aus den HUD-Streifen-Widgets (wie "Entfernung"-Leiste)
     local limits = hudSpeedLimits()
+    local hudL = {}
+    for i, l in ipairs(limits) do hudL[i] = { d = l.d, v = l.v } end
     local pv = playerVehicle(limits)
     local farKnown = false
     if pv then
         local ql = queryLimits(pv)
-        if ql and #ql > 0 then limits = ql farKnown = true end
+        if ql and #ql > 0 then
+            limits = ql farKnown = true
+            local cp = {}
+            for i, l in ipairs(ql) do cp[i] = { d = l.d, v = l.v } end
+            L.limCache = { list = cp, at = os.clock(), loc = camLoc and { X = camLoc.X, Y = camLoc.Y, Z = camLoc.Z } or nil }
+        elseif L.limCache and os.clock() - L.limCache.at < 15 then
+            -- Abfrage kurz ausgefallen: letzte Liste mit gefahrener Strecke fortschreiben
+            local mv = (camLoc and L.limCache.loc) and (dist(camLoc, L.limCache.loc) / 100000) or 0
+            local ex = {}
+            for _, l in ipairs(L.limCache.list) do
+                if l.d - mv > 0.02 then ex[#ex + 1] = { d = l.d - mv, v = l.v } end
+            end
+            if #ex > 0 then limits = ex farKnown = true end
+        end
     end
     if #limits == 0 and nxt and dNext and nxt ~= cur and dNext > 0.02 then
         limits[1] = { d = dNext, v = nxt }
+    end
+    -- Limits aus dem HUD-Streifen (enthaelt auch Signal-/Weichenbeschraenkungen, die die Streckenabfrage nicht kennt)
+    if farKnown and #hudL > 0 then
+        local merged, added = {}, false
+        for _, l in ipairs(limits) do merged[#merged + 1] = { d = l.d, v = l.v } end
+        for _, h in ipairs(hudL) do
+            local known = false
+            for _, l in ipairs(merged) do
+                if l.v == h.v and math.abs(l.d - h.d) < 0.15 then known = true break end
+            end
+            if not known then merged[#merged + 1] = { d = h.d, v = h.v } added = true end
+        end
+        if added then
+            table.sort(merged, function(a, b) return a.d < b.d end)
+            limits = merged
+        end
+    end
+    if DEBUG then
+        local function fmt(t)
+            local o = {}
+            for _, l in ipairs(t or {}) do o[#o + 1] = string.format("%d@%.2f", l.v, l.d) end
+            return table.concat(o, " ")
+        end
+        local line = "HUD[" .. fmt(hudL) .. "] ABF[" .. fmt(L.limCache and L.limCache.list) .. "] ERG[" .. fmt(limits) .. "] cur=" .. tostring(cur)
+        if line ~= L.limLogLast and os.clock() - (L.limLogAt or 0) > 4 then
+            L.limLogLast = line L.limLogAt = os.clock()
+            local f = io.open("ebula_limits_log.txt", "a")
+            if f then f:write(os.date("%H:%M:%S ") .. line .. "\n") f:close() end
+        end
+    end
+    -- naechstes Limit der Fahrhilfe (enthaelt auch Signal-/Weichenbeschraenkungen wie "80"), falls die Streckenabfrage es nicht kennt
+    if nxt and dNext and nxt > 0 and nxt ~= cur and dNext > 0.02 and #limits > 0 then
+        local known = false
+        for _, l in ipairs(limits) do
+            if l.v == nxt and math.abs(l.d - dNext) < 0.15 then known = true break end
+        end
+        if not known then
+            local merged = {}
+            for _, l in ipairs(limits) do merged[#merged + 1] = { d = l.d, v = l.v } end
+            merged[#merged + 1] = { d = dNext, v = nxt }
+            table.sort(merged, function(a, b) return a.d < b.d end)
+            limits = merged
+        end
+    end
+    -- Hoechstgeschwindigkeit des Fahrzeugs: hoehere Streckenlimits sind fuer diesen Zug ohne Belang
+    if not L.vmax and pv then
+        local nm = safe(function() return pv:GetOwner():GetFullName() end, "")
+        if nm:find("BR101", 1, true) then L.vmax = 200
+        elseif nm:find("BR412", 1, true) then L.vmax = 250 end
+    end
+    if L.vmax then
+        for _, l in ipairs(limits) do if l.v > L.vmax then l.v = L.vmax end end
+        if cur > L.vmax then cur = L.vmax end
     end
     local ev = {}
     local prevV = cur
@@ -1370,6 +1674,7 @@ local function buildLiveData()
         rows = rows,
         speeds = speeds,
         naechsterHalt = st and st.name or "",
+        lzb = lzbLive(),
     }
 end
 
@@ -1412,6 +1717,10 @@ local function updateDynamic(d)
     local c
     if ebula.hdrLbl then
         ebula.hdrS, c = setIfChanged(ebula.hdrLbl, ebula.hdrS, headerText(d))
+        changed = changed or c
+    end
+    if ebula.lzbLbl then
+        ebula.lzbS, c = setIfChanged(ebula.lzbLbl, ebula.lzbS, (d.lzb and d.lzb ~= "") and d.lzb or " ")
         changed = changed or c
     end
     if ebula.statusLbl then
@@ -1476,6 +1785,7 @@ local autoTick = 0
 local function autoStart()
     autoTick = autoTick + 1
     if not btnHooked and hookButtons and autoTick % 3 == 0 then pcall(hookButtons) end
+    if not btn101 and hookButtons101 and autoTick % 3 == 0 then pcall(hookButtons101) end
     if L.active then
         -- Wachhund: Aussenkamera/Szenenwechsel erzeugt das Display neu -> Tabelle ist weg
         if autoTick % 3 ~= 0 then return end
@@ -2035,9 +2345,16 @@ local function runLiveProbe()
 end
 
 ---------------------------------------------------------------------------
+local runDump101
 if DEBUG then
 RegisterKeyBind(Key.F8, { ModifierKey.CONTROL }, function() ExecuteInGameThread(runDump) end)
-RegisterKeyBind(Key.F9, { ModifierKey.CONTROL }, function() ExecuteInGameThread(runWidgetDump) end)
+RegisterKeyBind(Key.F9, { ModifierKey.CONTROL }, function()
+    ExecuteInGameThread(function()
+        pcall(runWidgetDump)
+        local ok, err = pcall(runDump101)
+        if not ok then print("[EBuLa] Fehler beim 101-Dump: " .. tostring(err) .. "\n") end
+    end)
+end)
 end
 -- Strg+F4 (Klassen-Suche) deaktiviert: ForEachUObject in TSW 7 fuehrt zum Absturz.
 RegisterKeyBind(Key.F5, { ModifierKey.CONTROL }, function()
@@ -2060,6 +2377,319 @@ RegisterKeyBind(Key.F7, { ModifierKey.CONTROL }, function()
     end)
 end)
 
+end
+
+
+---------------------------------------------------------------------------
+-- Strg+Alt+L: LZB/GNT-Sonde (nur lesen) -> ebula_lzb.txt, ebula_lzb_log.txt
+-- Einmal: Komponenten + LZB-relevante Eigenschaften. Danach alle 2 s ein
+-- Verlauf (nur Aenderungen) in ebula_lzb_log.txt; erneut druecken = stoppen.
+---------------------------------------------------------------------------
+local LZB_KEYS = { "lzb", "pzb", "gnt", "etcs", "ctcs", "atp", "atc", "sifa", "zub",
+                   "protection", "indusi", "zugbeeinfl", "dmi" }
+local function lzbMatch(n)
+    local l = string.lower(n or "")
+    for _, k in ipairs(LZB_KEYS) do if string.find(l, k, 1, true) then return true end end
+    return false
+end
+
+local LZ = { on = false, last = {}, buf = {} }
+
+local function lzbVehicleActor()
+    local all = FindAllOf("RailVehicleComponent") or {}
+    for pass = 1, 2 do
+        for _, c in ipairs(all) do
+            if c:IsValid() then
+                local o = safe(function() return c:GetOwner() end, nil)
+                local nm = o and safe(function() return o:GetFullName() end, "") or ""
+                if o and (pass == 2 or nm:find("BR412", 1, true) or nm:find("BR101", 1, true)) then return o, nm, c end
+            end
+        end
+    end
+    return nil
+end
+
+local function lzbProps(obj, label, depth, seen)
+    if not (obj and safe(function() return obj:IsValid() end, false)) then return end
+    local full = safe(function() return obj:GetFullName() end, "?")
+    if seen[full] then return end
+    seen[full] = true
+    local cls = safe(function() return obj:GetClass() end, nil)
+    local c = cls
+    local hits = 0
+    local guard = 0
+    while c and guard < 8 do
+        guard = guard + 1
+        local cn = safe(function() return c:GetFullName() end, "")
+        if cn:find("/Script/Engine.Actor", 1, true) or cn:find("/Script/CoreUObject", 1, true)
+           or cn:find("/Script/Engine.ActorComponent", 1, true) then break end
+        pcall(function()
+            c:ForEachProperty(function(p)
+                local pn = p:GetFName():ToString()
+                local match = lzbMatch(pn)
+                local isObj = safe(function() return p:GetClass():GetFName():ToString() end, ""):find("ObjectProperty", 1, true)
+                if match or isObj then
+                    local v = safe(function() return obj[pn] end, nil)
+                    if match then
+                        hits = hits + 1
+                        log(string.format("  %s%s = %s", label, pn, str(v)))
+                    end
+                    if isObj and depth < 2 and type(v) == "userdata" then
+                        local okv = safe(function() return v:IsValid() end, false)
+                        if okv and (match or lzbMatch(safe(function() return v:GetFullName() end, ""))) then
+                            lzbProps(v, label .. pn .. ".", depth + 1, seen)
+                        end
+                    end
+                end
+            end)
+        end)
+        pcall(function()
+            c:ForEachFunction(function(f)
+                local fn = f:GetFName():ToString()
+                if lzbMatch(fn) then log("  FUNC " .. label .. fn) end
+            end)
+        end)
+        c = safe(function() return c:GetSuperStruct() end, nil)
+    end
+end
+
+local function lzbOnce()
+    lines = {}
+    log("=== LZB/GNT-Sonde " .. os.date("%Y-%m-%d %H:%M:%S") .. " ===")
+    local actor, aname, rvc = lzbVehicleActor()
+    if not actor then log("Kein Fahrzeug gefunden.") flush("ebula_lzb.txt") return end
+    log("Fahrzeug: " .. aname)
+    log("[1] Komponenten am Fahrzeug (Klassenname)")
+    local seenC, cnt = {}, 0
+    for _, comp in ipairs(FindAllOf("ActorComponent") or {}) do
+        if comp:IsValid() then
+            local o = safe(function() return comp:GetOwner() end, nil)
+            if o and safe(function() return o:GetFullName() end, "") == aname then
+                cnt = cnt + 1
+                local cn = safe(function() return comp:GetClass():GetFName():ToString() end, "?")
+                local nm = safe(function() return comp:GetFName():ToString() end, "?")
+                if not seenC[cn] then seenC[cn] = true end
+                if lzbMatch(cn) or lzbMatch(nm) then
+                    log("  *** " .. cn .. " | " .. nm)
+                    lzbProps(comp, nm .. ".", 1, {})
+                end
+            end
+        end
+    end
+    local names = {}
+    for k in pairs(seenC) do names[#names + 1] = k end
+    table.sort(names)
+    log("  " .. cnt .. " Komponenten, Klassen: " .. table.concat(names, ", "))
+    log("[2] LZB-Eigenschaften am Fahrzeug-Actor")
+    lzbProps(actor, "", 0, {})
+    log("[3] Komponenten-Klassen mit LZB-Bezug im ganzen Spiel")
+    for _, k in ipairs({ "LZB", "PZB", "GNT", "ETCS", "ATP", "SIFA" }) do
+        for _, comp in ipairs(FindAllOf("ActorComponent") or {}) do
+            local cn = safe(function() return comp:GetClass():GetFName():ToString() end, "")
+            if cn ~= "" and cn:upper():find(k, 1, true) and not LZ["seen" .. cn] then
+                LZ["seen" .. cn] = true
+                log("  " .. cn .. " | " .. safe(function() return comp:GetFullName() end, "?"))
+                lzbProps(comp, "", 1, {})
+            end
+        end
+    end
+    log("[4] Marker/Stationen (alle Typen, bis 400 m Abstand -> bis ca. 15 km)")
+    local td = {}
+    if pcall(function() L.pc = (L.pc and L.pc:IsValid()) and L.pc or FindFirstOf("PlayerController") L.pc:GetTrackData(td) end) then
+        for k, v in pairs(td) do log("  td." .. tostring(k) .. " typ=" .. type(v) .. " n=" .. (type(v) == "table" and #v or -1)) end
+        for _, an in ipairs({ "Stations", "Markers" }) do
+            local arr = td[an]
+            for i = 1, math.min(type(arr) == "table" and #arr or 0, 60) do
+                local ee = safe(function() return arr[i]:get() end, nil) or arr[i]
+                log(string.format("  %s[%d] type=%s name=%s marker=%s distCM=%s", an, i,
+                    str(safe(function() return ee.MarkerType end)),
+                    str(safe(function() return ee.StationName:ToString() end)),
+                    str(safe(function() return ee.MarkerName:ToString() end)),
+                    str(safe(function() return ee.DistanceToStationCM end))))
+            end
+        end
+    end
+    log("=== Ende ===")
+    flush("ebula_lzb.txt")
+end
+
+local LZ_FNS = { "LZB_GetIsActive", "LZB_GetIsEnabled", "LZB_GetIsReady", "LZB_GetIsIsolated",
+                  "LZB_GetFault", "LZB_GetMaxPermissibleSpeed", "LZB_GetExpectedTargetSpeed",
+                  "LZB_GetTargetSpeedDistance", "LZB_GetCurrentSpeedLimit", "LZB_GetMonitoringSpeed" }
+
+local function lzbCall(obj, name)
+    local ok, r = pcall(function() return obj[name](obj) end)
+    if ok and r ~= nil then return str(r) end
+    local out = {}
+    local ok2, r2 = pcall(function() return obj[name](obj, out) end)
+    if ok2 then
+        if r2 ~= nil then return str(r2) end
+        local parts = {}
+        for k, v in pairs(out) do parts[#parts + 1] = tostring(k) .. "=" .. str(v) end
+        if #parts > 0 then return table.concat(parts, ",") end
+        return "(leer)"
+    end
+    return "FEHLER " .. tostring(r2):sub(1, 60)
+end
+
+-- schlank: nur gecachte Objekte, keine Komponentensuche, kein ForEachProperty
+local function lzbSample()
+    if not (LZ.actor and safe(function() return LZ.actor:IsValid() end, false)) then
+        LZ.actor = (L.pv and safe(function() return L.pv:IsValid() end, false)) and safe(function() return L.pv:GetOwner() end, nil) or lzbVehicleActor()
+        LZ.svc, LZ.pzb = nil, nil
+    end
+    local actor = LZ.actor
+    if not actor then return end
+    if not (LZ.svc and safe(function() return LZ.svc:IsValid() end, false)) then
+        LZ.svc = safe(function() return actor.LZB_Service end, nil)
+        if LZ.svc and not safe(function() return LZ.svc:IsValid() end, false) then LZ.svc = safe(function() return actor.LZB end, nil) end
+        if LZ.svc and not safe(function() return LZ.svc:IsValid() end, false) then LZ.svc = nil end
+    end
+    if not (LZ.pzb and safe(function() return LZ.pzb:IsValid() end, false)) then
+        LZ.pzb = safe(function() return actor.PZB_Service_V3 end, nil)
+        if LZ.pzb and not safe(function() return LZ.pzb:IsValid() end, false) then LZ.pzb = safe(function() return actor.PZB_V2 end, nil) end
+        if LZ.pzb and not safe(function() return LZ.pzb:IsValid() end, false) then LZ.pzb = nil end
+    end
+    local out = {}
+    local function add(k, v) out[#out + 1] = { k, v } end
+    if not (LZ.svc and safe(function() return LZ.svc:IsValid() end, false)) and not LZ.listed then
+        LZ.listed = true
+        local f = io.open("ebula_lzb_log.txt", "a")
+        if f then
+            f:write(string.format("=== Fahrzeug ohne LZB_Service: %s ===\n", safe(function() return actor:GetFullName() end, "?")))
+            local c, g = safe(function() return actor:GetClass() end, nil), 0
+            while c and g < 6 do
+                g = g + 1
+                f:write("class " .. safe(function() return c:GetFullName() end, "?") .. "\n")
+                pcall(function()
+                    c:ForEachProperty(function(p)
+                        local pn = p:GetFName():ToString()
+                        local cn = safe(function() return p:GetClass():GetFName():ToString() end, "")
+                        if cn:find("ObjectProperty", 1, true) or lzbMatch(pn) then
+                            local v = safe(function() return actor[pn] end, nil)
+                            local vn = (type(v) == "userdata" and safe(function() return v:IsValid() end, false)) and safe(function() return v:GetFullName() end, "?") or tostring(v)
+                            f:write("  " .. pn .. " : " .. cn .. " = " .. tostring(vn):sub(1, 160) .. "\n")
+                        end
+                    end)
+                end)
+                c = safe(function() return c:GetSuperStruct() end, nil)
+                local cn2 = c and safe(function() return c:GetFullName() end, "") or ""
+                if cn2:find("/Script/Engine.Actor", 1, true) then break end
+            end
+            f:close()
+        end
+    end
+    if LZ.pzb then
+        add("PZB.bIsLZB_Active", str(safe(function() return LZ.pzb.bIsLZB_Active end)))
+        add("PZB.bIsPZB_Active", str(safe(function() return LZ.pzb.bIsPZB_Active end)))
+        add("PZB.bIsGNT_Active", str(safe(function() return LZ.pzb.bIsGNT_Active end)))
+    end
+    if LZ.svc then
+        add("LZB.bSpawnedOnLZB", str(safe(function() return LZ.svc.bSpawnedOnLZB end)))
+        add("LZB.bShowLZBDistance", str(safe(function() return LZ.svc.bShowLZBDistance end)))
+        add("LZB.PZBMode", str(safe(function() return LZ.svc["PZB Mode"] end)))
+        for _, fn in ipairs(LZ_FNS) do add("LZB." .. fn, lzbCall(LZ.svc, fn)) end
+    end
+    local changed = {}
+    for _, kv in ipairs(out) do
+        if LZ.last[kv[1]] ~= kv[2] then
+            changed[#changed + 1] = kv[1] .. " = " .. tostring(kv[2])
+            LZ.last[kv[1]] = kv[2]
+        end
+    end
+    if #changed > 0 then
+        local f = io.open("ebula_lzb_log.txt", "a")
+        if f then
+            f:write(string.format("--- %s ---\n%s\n", os.date("%H:%M:%S"), table.concat(changed, "\n")))
+            f:close()
+        end
+    end
+end
+
+RegisterKeyBind(Key.L, { ModifierKey.CONTROL, ModifierKey.ALT }, function()
+    if not DEBUG then return end   -- LZB-Sonde nur im Entwicklermodus
+    ExecuteInGameThread(function()
+        if LZ.on then
+            LZ.on = false
+            print("[EBuLa] LZB-Sonde gestoppt\n")
+            return
+        end
+        LZ.on = true
+        LZ.last = {}
+        LZ.listed = false
+        LZ.actor, LZ.svc, LZ.pzb = nil, nil, nil
+        print("[EBuLa] LZB-Sonde laeuft -> ebula_lzb_log.txt (Strg+Alt+L = stoppen)\n")
+        pcall(lzbSample)
+        if not LZ.loop then
+            LZ.loop = true
+            LoopAsync(2000, function()
+                if LZ.on then pcall(lzbSample) end
+                return false
+            end)
+        end
+    end)
+end)
+
+
+---------------------------------------------------------------------------
+-- (ueber Strg+F9 mit ausgeloest): Displays der BR 101 (F_Display_L / F_Display_R) -> ebula_101.txt
+---------------------------------------------------------------------------
+runDump101 = function()
+    lines = {}
+    visited = {}
+    log("=== BR101 Display-Dump " .. os.date("%Y-%m-%d %H:%M:%S") .. " ===")
+    local n = 0
+    local camLoc = getCameraLocation()
+    local all = FindAllOf("WidgetComponent") or {}
+    log("WidgetComponents gesamt: " .. #all)
+    for i, c in ipairs(all) do
+        if i > 120 then break end
+        if c:IsValid() then
+            local d = camLoc and safe(function() return dist(c:K2_GetComponentLocation(), camLoc) end, -1) or -1
+            log(string.format("  [%d] %.0f cm  %s", i, d, c:GetFullName():sub(-110)))
+        end
+    end
+    for _, c in ipairs(all) do
+        local fn = c:IsValid() and c:GetFullName() or ""
+        local near = camLoc and safe(function() return dist(c:K2_GetComponentLocation(), camLoc) < 400 end, false)
+        if (fn:find("BR101", 1, true) and fn:find("F_Display", 1, true)) or fn:find("BR403", 1, true) or fn:find("BR406", 1, true) or near then
+            n = n + 1
+            log("--- " .. fn)
+            log("Sichtbar: " .. tostring(safe(function() return c:IsVisible() end, "?")))
+            local uw = safe(function() return c:GetUserWidgetObject() end, nil)
+            if uw and uw:IsValid() then
+                -- Funktionen mit Tasten-Bezug (Klassenkette bis UserWidget) fuer den Tasten-Hook
+                local function fnList(obj, label)
+                    local cl, g = safe(function() return obj:GetClass() end, nil), 0
+                    while cl and g < 6 do
+                        g = g + 1
+                        local cn = safe(function() return cl:GetFullName() end, "")
+                        if cn:find("/Script/UMG", 1, true) or cn:find("/Script/CoreUObject", 1, true) then break end
+                        log("  [Klasse] " .. label .. " " .. cn)
+                        pcall(function()
+                            cl:ForEachFunction(function(f)
+                                local fnm = f:GetFName():ToString()
+                                local l = fnm:lower()
+                                if l:find("button") or l:find("press") or l:find("key") or l:find("click")
+                                   or l:find("input") or l:find("softkey") or l:find("event") then
+                                    log("    FUNC " .. fnm)
+                                end
+                            end)
+                        end)
+                        cl = safe(function() return cl:GetSuperStruct() end, nil)
+                    end
+                end
+                fnList(uw, "Main")
+                local pg = safe(function() return uw.WidgetPages:GetChildAt(0) end, nil)
+                if pg and safe(function() return pg:IsValid() end, false) then fnList(pg, "Page") end
+                dumpWidget(uw, 1, 14)
+            else
+                log("kein UserWidget")
+            end
+        end
+    end
+    log("=== " .. n .. " Displays ===")
+    flush("ebula_101.txt")
 end
 
 -- Tastendruecke auf der EBuLa abgreifen (DigitalDisplay_V1_PageClient:OnButtonPress)
@@ -2100,6 +2730,39 @@ function hookButtons()
     end
 end
 hookButtons()
+
+-- BR 101: Tasten kommen ueber WBP_SFS_DB_BR101_DD_Main/Base :ButtonPressed (Parameter noch unbekannt -> erst mitloggen)
+btn101 = not DEBUG   -- 101-Tastenprotokoll nur im Entwicklermodus
+local B101_PATHS = {
+    "/SFS_DB_BR101/DigitalDisplays/Widgets/WBP_SFS_DB_BR101_DD_Main.WBP_SFS_DB_BR101_DD_Main_C:ButtonPressed",
+    "/SFS_DB_BR101/DigitalDisplays/Widgets/WBP_SFS_DB_BR101_DD_Base.WBP_SFS_DB_BR101_DD_Base_C:ButtonPressed",
+}
+local B101_DONE = {}
+function hookButtons101()
+    if btn101 then return end
+    for i, path in ipairs(B101_PATHS) do
+        if not B101_DONE[i] then
+            local ok = pcall(function()
+                RegisterHook(path, function(self, ...)
+                    local parts = {}
+                    for k, a in ipairs({ ... }) do
+                        local v = safe(function() return a:get() end, a)
+                        local sv = safe(function() return v:ToString() end, nil) or tostring(v)
+                        parts[#parts + 1] = k .. "=" .. sv
+                    end
+                    local nm = safe(function() return self:get():GetFullName():sub(-60) end, "?")
+                    logButton("101 " .. (i == 1 and "Main" or "Base") .. " " .. nm .. " | " .. table.concat(parts, ", "))
+                end)
+            end)
+            if ok then B101_DONE[i] = true end
+        end
+    end
+    if B101_DONE[1] or B101_DONE[2] then
+        btn101 = true
+        if DEBUG then print("[EBuLa] 101-Tasten-Hook aktiv\n") end
+    end
+end
+hookButtons101()
 
 local function probeKey()
     ExecuteInGameThread(function()

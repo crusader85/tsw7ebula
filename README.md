@@ -1,11 +1,22 @@
-# EBuLa for the ICE 4 – Train Sim World 7 (v1.0.0)
+# EBuLa for Train Sim World 7 (v1.0.1)
 
-An **unofficial** EBuLa (electronic timetable) display for the **DB BR 412 (ICE 4)**, developed on **Nürnberg – Würzburg**. It is drawn onto the cab's EBuLa screen in the ICE 4 look (blue theme, classic DB EBuLa table).
+An **unofficial** EBuLa (electronic timetable) display for several DB vehicles, developed on **Nürnberg – Würzburg** and tested on further routes (see table). It is drawn onto the cab's EBuLa screen, with colours adapted to each vehicle (classic DB EBuLa table).
 
 > **Note:** This is **not the original EBuLa** and not a pre-built route timetable. The mod works with whatever data the game exposes (scheduled stops, nearby stations/junctions, upcoming speed limits, clock). Distances are therefore **relative** ("in x km"), and only locations reported by the game appear.
 
+## Supported vehicles
+| Vehicle | Route (tested) | Status |
+|---|---|---|
+| **BR 412 (ICE 4)** | Nürnberg – Würzburg | tested, reference vehicle |
+| **BR 101** | Nürnberg – Ingolstadt | tested: live data, LZB display, 200 km/h cap |
+| **ICE 1 (BR 401)** | Frankfurt scenario, Nürnberg – Ingolstadt | tested: own colour theme, display scaled to size, clock from the speedometer display |
+| **S-Bahn BR 430/431** | Frankfurt S-Bahn | in testing: EBuLa with live data and dark theme works; the header clock stays empty there |
+| ICE 3 (BR 403) | – | not supported: the train has no EBuLa display in the game |
+
+Other vehicles may work too if the game uses the same EBuLa routine there. This is untested. If you try it, please post a screenshot (and the vehicle name) as an issue on GitHub and I will adapt the look to fit.
+
 ## Requirements
-- Train Sim World 7 on PC (Xbox/Game Pass, Steam or Epic), Nürnberg – Würzburg route, BR 412
+- Train Sim World 7 on PC (Xbox/Game Pass, Steam or Epic) and one of the vehicles above
 - **UE4SS** (Lua mod loader), one-time install
 - Tested on: Xbox/Game Pass build with UE4SS v4.0.0. Steam/Epic should work but are untested. No console support.
 
@@ -15,15 +26,15 @@ An **unofficial** EBuLa (electronic timetable) display for the **DB BR 412 (ICE 
    - Steam/Epic: `…\Train Sim World 7\WindowsNoEditor\TS2Prototype\Binaries\Win64`
    You should now see `dwmapi.dll` and a `ue4ss` folder. Start and quit the game once.
 2. Extract this ZIP and double-click **`Installieren.bat`** (finds the game folder, or asks for it, and copies the mod).
-3. Start the game and load the BR 412. The EBuLa builds itself after a few seconds.
+3. Start the game and load a supported vehicle. The EBuLa builds itself after a few seconds.
 
 **Manual install:** copy `mod\EBuLa` to `…\ue4ss\Mods\` (the empty `enabled.txt` enables it).
 
 ## Controls
 | Action | Effect |
 |---|---|
-| (nothing) | Auto-start once a BR 412 display and live data are available |
-| EBuLa button **i** | Toggle the "Signal" row (default: off) |
+| (nothing) | Auto-start once an EBuLa display and live data are available |
+| EBuLa button **i** | Toggle the "Signal" row (default: off); the game does not simulate this button on the BR 101, use **Ctrl+Alt+S** there |
 | **Ctrl+Alt+S** | Same as button "i" |
 | **Ctrl+F5** | Rebuild the EBuLa manually |
 
@@ -33,10 +44,10 @@ After switching to the outside camera and back, or reloading a scenario, it rebu
 Double-click `Deinstallieren.bat` (or delete `ue4ss\Mods\EBuLa`). UE4SS stays installed.
 
 ## Known limitations
-Relative kilometres; only nearby locations are reported by the game; tested only with the BR 412 on Nürnberg – Würzburg; game updates may require a mod update.
+Relative kilometres; only nearby locations are reported by the game; developed mainly on Nürnberg – Würzburg; text is softer on some displays (e.g. BR 430) and the display resolution cannot be raised; the LZB line only appears where the game provides LZB data (BR 412, BR 101), not on the ICE 1; on multi-track lines vehicle detection may be briefly wrong and corrects itself after a few seconds; game updates may require a mod update.
 
 ## Troubleshooting
-- **Nothing shows:** press Ctrl+F5; check that `ue4ss\UE4SS.log` contains `[EBuLa] v1.0.0 geladen`.
+- **Nothing shows:** press Ctrl+F5; check that `ue4ss\UE4SS.log` contains `[EBuLa] v1.0.1 geladen`.
 - **UE4SS console window is annoying:** set `GuiConsoleVisible = 0` in `ue4ss\UE4SS-settings.ini`.
 
 ## Disclaimer
