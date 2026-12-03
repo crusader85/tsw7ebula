@@ -1,4 +1,4 @@
--- EBuLa fuer mehrere Fahrzeuge (BR 412 ICE 4, BR 101, ICE 1 BR 401, S-Bahn BR 430/431, BR 442 Talent 2, BR 143) in Train Sim World 7
+-- EBuLa fuer mehrere Fahrzeuge (BR 412 ICE 4, BR 101, ICE 1 BR 401, S-Bahn BR 430/431, BR 442 Talent 2, BR 143, Doppelstock-Steuerwagen) in Train Sim World 7
 -- Inoffizielle Mod, KEIN Original der DB-EBuLa: sie nutzt nur die Daten, die das Spiel liefert.
 -- Bedienung: startet automatisch. Strg+F5 = EBuLa manuell neu aufbauen.
 --            Taste "i" auf der EBuLa (oder Strg+Alt+S) = Signalzeile ein/aus.
@@ -150,6 +150,7 @@ local function findEbulaComponent()
             local ln = string.lower(c:GetFullName())
             local isE = string.find(ln, "ebula", 1, true)
                 or (string.find(ln, "br101", 1, true) and string.find(ln, "f_display_r", 1, true))
+                or (string.find(ln, "766pbzfa", 1, true) and string.find(ln, ".screen3", 1, true))   -- Doppelstock-Steuerwagen: EBuLa ist Screen3
             if isE then
                 local d = 0
                 if camLoc then
@@ -879,6 +880,26 @@ local function buildEbula(page, data)
         local comp = findEbulaComponent()
         local cfn = comp and safe(function() return comp:GetFullName() end, "") or ""
         applyTheme(cfn)
+        -- BR 143: Vorder-/Rueckseiten-Display (EbuLa_F / EbuLa_B) liegen am selben Ort -> beide werden gezeichnet und
+        -- flackern gegeneinander (Z-Fighting). Das Zwillings-Display ohne unsere Tabelle ausblenden.
+        if comp and ebula.hideParent then
+            safe(function()
+                local loc = comp:K2_GetComponentLocation()
+                for _, c in ipairs(FindAllOf("WidgetComponent") or {}) do
+                    if c:IsValid() and c:GetFullName() ~= cfn then
+                        local ln = string.lower(c:GetFullName())
+                        if ln:find("ebula", 1, true) then
+                            local d = dist(c:K2_GetComponentLocation(), loc)
+                            if d and d < 10 then
+                                c:SetHiddenInGame(true, false)
+                                print("[EBuLa] Zwillings-Display ausgeblendet: " .. c:GetFullName():sub(-60) .. string.format(" (%.1f cm)\n", d))
+                            end
+                        end
+                    end
+                end
+                return true
+            end)
+        end
         -- S-Bahn BR 430/431: Aufloesung/Groesse des Displays nicht veraendern (Versuch mit doppelter Aufloesung verhinderte das
         -- Heranzoomen). Ein aus dem Versuch uebrig gebliebener Zustand (1280x960, halbe Skalierung) wird zurueckgestellt.
         if comp and (cfn:find("BR430", 1, true) or cfn:find("BR431", 1, true)) then
@@ -1035,6 +1056,22 @@ end
 -- Datum/Uhrzeit jede Sekunde aus Dovetails Anzeige uebernehmen
 local function updateClock()
     if not (ebula.page and ebula.page:IsValid()) then return end
+    -- Diagnose (nur DEBUG): Sichtbarkeits-/Zustandswechsel der Display-Teile protokollieren
+    if DEBUG and ebula.canvas and ebula.canvas:IsValid() then
+        local function v(o) return safe(function() return (o and o:IsValid()) and tostring(o:GetVisibility()) or "-" end, "?") end
+        local par = safe(function() return ebula.canvas:GetParent() end, nil)
+        local gp = safe(function() return par:GetParent() end, nil)
+        local comp = L.comp
+        local st = table.concat({
+            "canvas=" .. v(ebula.canvas), "parent=" .. v(par), "grand=" .. v(gp), "page=" .. v(ebula.page),
+            "comp=" .. tostring(safe(function() return comp:IsVisible() end, "?")),
+            "opac=" .. tostring(safe(function() return ebula.canvas:GetRenderOpacity() end, "?")),
+            "act=" .. tostring(L.active) }, " ")
+        if st ~= ebula.dbgState then
+            ebula.dbgState = st
+            print("[EBuLa] ZUSTAND " .. st .. "\n")
+        end
+    end
     -- BR 143: Originalelemente der Seite (Uhr, Datum, Tastentexte) unter unserer Flaeche ausblenden (sonst flackert es)
     if ebula.hideParent and ebula.canvas and ebula.canvas:IsValid() then
         safe(function()
