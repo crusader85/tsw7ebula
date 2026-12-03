@@ -45,8 +45,10 @@ local function dist(a, b)
     return math.sqrt(dx * dx + dy * dy + dz * dz)
 end
 
+local cachedPc
 local function getCameraLocation()
-    local pc = FindFirstOf("PlayerController")
+    if not (cachedPc and cachedPc:IsValid()) then cachedPc = FindFirstOf("PlayerController") end
+    local pc = cachedPc
     if not pc or not pc:IsValid() then return nil end
     local cam = pc.PlayerCameraManager
     if not cam or not cam:IsValid() then return nil end
@@ -746,6 +748,29 @@ local function speedAt(km, speeds)
     return v
 end
 
+-- Geschwindigkeit je Zeile fuer das Band (gleiche Logik fuer Aufbau und Struktur-Schluessel)
+local function bandValues(data, n)
+    local vals, lastKm, firstHalt = {}, 0, nil
+    if data.live then
+        for i = 1, n do if data.rows[i].halt then firstHalt = i break end end
+    end
+    for i = 1, n do
+        if data.rows[i].km then lastKm = data.rows[i].km end
+        local v = speedAt(lastKm, data.speeds)
+        if firstHalt and i > firstHalt and not data.farKnown then v = nil end
+        vals[i] = v
+    end
+    return vals
+end
+
+local function headerText(data)
+    local nc = data.speeds[2]
+    if not nc then return nil end
+    local i, d = kmParts(nc.from)
+    return data.live and ("in " .. i .. d .. " km: " .. nc.v .. " km/h")
+                      or ("ab km " .. i .. d .. ": " .. nc.v .. " km/h")
+end
+
 local function buildEbula(page, data)
     local tree = page.WidgetTree
     local root = tree.RootWidget
@@ -768,6 +793,7 @@ local function buildEbula(page, data)
     safe(function() oslot:SetHorizontalAlignment(0) return true end)
     safe(function() oslot:SetVerticalAlignment(0) return true end)
     ebula.canvas, ebula.page = canvas, page
+    ebula.kmLbl, ebula.hdrLbl, ebula.hdrS, ebula.statusLbl, ebula.statusS = {}, nil, nil, nil, nil
 
     local B = E.BLACK
 
@@ -791,12 +817,10 @@ local function buildEbula(page, data)
     -- Zeile 2: "ab km ...: ... km/h" | ... | "Nächster Halt: ..."
     addRect(canvas, tree, 168, 29, 3, 21, B)
     addRect(canvas, tree, 398, 29, 3, 21, B)
-    local nextChange = data.speeds[2]
-    if nextChange then
-        local i, d = kmParts(nextChange.from)
-        local lbl = data.live and ("in " .. i .. d .. " km: " .. nextChange.v .. " km/h")
-                    or ("ab km " .. i .. d .. ": " .. nextChange.v .. " km/h")
-        addLabel(canvas, tree, tpl, 5, 32, lbl, { size = 11, bold = true })
+    local hdr = headerText(data)
+    if hdr then
+        ebula.hdrLbl = addLabel(canvas, tree, tpl, 5, 32, hdr, { size = 11, bold = true })
+        ebula.hdrS = hdr
     end
     addLabel(canvas, tree, tpl, 636, 32, "Nächster Halt: " .. data.naechsterHalt, { size = 11, bold = true, align = "r" })
 
@@ -817,8 +841,10 @@ local function buildEbula(page, data)
         -- km mit kleiner Nachkommastelle
         if r.km then
             local ip, dp = kmParts(r.km)
-            addLabel(canvas, tree, tpl, E.X_KM_R - 8, ty, ip, { size = 13 , align = "r" })
-            addLabel(canvas, tree, tpl, E.X_KM_R - 8, ty + 3, dp, { size = 10, align = "l" })
+            ebula.kmLbl[i] = {
+                ip = addLabel(canvas, tree, tpl, E.X_KM_R - 8, ty, ip, { size = 13 , align = "r" }),
+                dp = addLabel(canvas, tree, tpl, E.X_KM_R - 8, ty + 3, dp, { size = 10, align = "l" }),
+                ipS = ip, dpS = dp }
         end
         -- Betriebsstelle + Unterstrich
         if r.name ~= "" then
@@ -842,15 +868,9 @@ local function buildEbula(page, data)
 
     -- Geschwindigkeitsband
     local sections = {}
-    local lastKm = 0
-    local firstHalt
-    if data.live then
-        for i = 1, n do if data.rows[i].halt then firstHalt = i break end end
-    end
+    local bandV = bandValues(data, n)
     for i = 1, n do
-        if data.rows[i].km then lastKm = data.rows[i].km end
-        local v = speedAt(lastKm, data.speeds)
-        if firstHalt and i > firstHalt and not data.farKnown then v = nil end
+        local v = bandV[i]
         local last = sections[#sections]
         if not last or last.v ~= v then
             sections[#sections + 1] = { v = v, i0 = i, i1 = i }
@@ -880,7 +900,8 @@ local function buildEbula(page, data)
 
     -- Statuszeile
     addLabel(canvas, tree, tpl, 6, 422, "Zeit", { size = 13 })
-    addLabel(canvas, tree, tpl, 444, 422, data.status, { size = 13, align = "r" })
+    ebula.statusLbl = addLabel(canvas, tree, tpl, 444, 422, data.status, { size = 13, align = "r" })
+    ebula.statusS = data.status
     addLabel(canvas, tree, tpl, 470, 422, "ESF", { size = 13 })
 
     safe(function() page.WBP_NWB_DB_BR412_DD_LayoutController:SetVisibility(2) return true end)
@@ -1129,7 +1150,7 @@ end
 local function playerVehicle(hud)
     if L.pv and L.pv:IsValid() then return L.pv end
     if #hud == 0 then return nil end
-    if os.clock() - (L.pvFind or 0) < 8 then return nil end
+    if os.clock() - (L.pvFind or 0) < 20 then return nil end
     L.pvFind = os.clock()
     local all = FindAllOf("RailVehicleComponent") or {}
     for pass = 1, 2 do
@@ -1150,7 +1171,7 @@ local function playerVehicle(hud)
     return nil
 end
 
-local function trackStations()
+local function trackStationsRaw()
     if not (L.pc and L.pc:IsValid()) then return {} end
     local td = {}
     if not pcall(function() L.pc:GetTrackData(td) end) then return {} end
@@ -1176,6 +1197,24 @@ local function trackStations()
     local out = {}
     for _, v in pairs(best) do out[#out + 1] = v end
     table.sort(out, function(a, b) return a.d < b.d end)
+    return out
+end
+
+-- Streckendaten nur alle 8 s neu lesen (teuer); dazwischen Entfernungen mit der gefahrenen Strecke fortschreiben
+local function trackStations()
+    local now = os.clock()
+    local loc = getCameraLocation()
+    if not L.tsList or now - (L.tsAt or 0) > 8 then
+        L.tsList, L.tsAt = trackStationsRaw(), now
+        L.tsLoc = loc and { X = loc.X, Y = loc.Y, Z = loc.Z } or nil
+        return L.tsList
+    end
+    local moved = (loc and L.tsLoc) and (dist(loc, L.tsLoc) / 100000) or 0
+    local out = {}
+    for _, t in ipairs(L.tsList) do
+        local d = t.d - moved
+        if d > 0 then out[#out + 1] = { name = t.name, d = d } end
+    end
     return out
 end
 
@@ -1334,11 +1373,52 @@ local function buildLiveData()
     }
 end
 
+-- Struktur-Schluessel: aendert sich nur, wenn die Tabelle neu aufgebaut werden muss
+-- (Halte, Betriebsstellen, Bandabschnitte). Kilometer und Restzeit laufen separat.
 local function dataKey(d)
-    local p = { d.status, d.naechsterHalt, tostring(L.showSignal) }
-    for _, r in ipairs(d.rows) do p[#p + 1] = tostring(r.km) .. r.name end
-    for _, sp in ipairs(d.speeds) do p[#p + 1] = sp.v .. "@" .. sp.from end
+    local p = { tostring(d.zugnr), tostring(d.titel), tostring(d.naechsterHalt), tostring(L.showSignal), tostring(d.live) }
+    local n = math.min(#d.rows, E.NROWS)
+    local bv = bandValues(d, n)
+    for i = 1, n do
+        local r = d.rows[i]
+        p[#p + 1] = (r.km and "k" or "-") .. tostring(r.name) .. (r.halt and "H" or "") ..
+                    tostring(r.an) .. tostring(r.ab) .. tostring(bv[i])
+    end
+    local nc = d.speeds[2]
+    p[#p + 1] = nc and tostring(nc.v) or "-"
     return table.concat(p, "|")
+end
+
+-- nur Texte aktualisieren (SetText nur bei Aenderung)
+local function setIfChanged(lbl, old, new)
+    if new == nil or old == new then return old, false end
+    if lbl and lbl:IsValid() then lbl:SetText(FText(new)) end
+    return new, true
+end
+
+local function updateDynamic(d)
+    local changed = false
+    local n = math.min(#d.rows, E.NROWS)
+    for i = 1, n do
+        local r, h = d.rows[i], ebula.kmLbl and ebula.kmLbl[i]
+        if r.km and h then
+            local ip, dp = kmParts(r.km)
+            local c1, c2
+            h.ipS, c1 = setIfChanged(h.ip, h.ipS, ip)
+            h.dpS, c2 = setIfChanged(h.dp, h.dpS, dp)
+            if c1 or c2 then changed = true end
+        end
+    end
+    local c
+    if ebula.hdrLbl then
+        ebula.hdrS, c = setIfChanged(ebula.hdrLbl, ebula.hdrS, headerText(d))
+        changed = changed or c
+    end
+    if ebula.statusLbl then
+        ebula.statusS, c = setIfChanged(ebula.statusLbl, ebula.statusS, d.status)
+        changed = changed or c
+    end
+    return changed
 end
 
 local function liveTick()
@@ -1349,7 +1429,12 @@ local function liveTick()
     local data = buildLiveData()
     if not data then return end
     local key = dataKey(data)
-    if key == L.lastKey then return end
+    if key == L.lastKey then
+        -- gleiche Struktur: nur Zahlen/Zeiten austauschen, nichts neu erzeugen
+        local ok, changed = pcall(updateDynamic, data)
+        if ok and changed and L.comp and L.comp:IsValid() then safe(function() L.comp:RequestRedraw() return true end) end
+        return
+    end
     L.lastKey = key
     buildEbula(ebula.page, data)
     ebula.lastDate, ebula.lastTime = nil, nil
@@ -1401,22 +1486,21 @@ local function autoStart()
                 return not (par and par:IsValid())
             end, false)
         end
-        if not gone and autoTick % 9 == 0 then
-            -- Seite des aktuellen Displays mit unserer vergleichen (neu erzeugtes Widget)
-            local comp = findEbulaComponent()
-            local uw = comp and safe(function() return comp:GetUserWidgetObject() end, nil)
+        if not gone and autoTick % 15 == 0 then
+            -- Seite des bekannten Displays mit unserer vergleichen (ohne teure Suche ueber alle Widgets)
+            local uw = L.comp and L.comp:IsValid() and safe(function() return L.comp:GetUserWidgetObject() end, nil)
             local page = uw and getEbulaPage(uw)
-            if page and page:IsValid() and page:GetFullName() ~= ebula.page:GetFullName() then gone = true end
+            if not (page and page:IsValid()) then gone = true
+            elseif page:GetFullName() ~= ebula.page:GetFullName() then gone = true end
         end
-        if gone then
-            L.active = false
-            L.lastKey = ""
-            print("[EBuLa] Display neu erzeugt, baue EBuLa neu auf\n")
-        else
-            return
-        end
+        if not gone then return end
+        L.active = false
+        L.lastKey = ""
+        L.tsList = nil
+        print("[EBuLa] Display neu erzeugt, baue EBuLa neu auf\n")
+        return
     end
-    if autoTick % 3 ~= 0 then return end
+    if autoTick % 10 ~= 0 then return end   -- Suche nach dem Display nur alle 10 s
     runBuildEbula(true)
 end
 
