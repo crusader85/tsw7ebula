@@ -24,6 +24,13 @@ Sie erscheint auf dem EBuLa-Display im Führerstand, jeweils an die Farben des F
 
 Andere Fahrzeuge können ebenfalls funktionieren, wenn das Spiel dort dieselbe EBuLa-Routine verwendet. Das ist nicht getestet. Wenn du es ausprobierst: gern einen Screenshot (und das Fahrzeug) als Issue auf GitHub posten, dann passe ich das Aussehen passend an.
 
+## Screenshots
+![EBuLa im ICE 4 (BR 412)](docs/images/ice4-display.jpg)
+
+![ICE-4-Führerstand mit der EBuLa auf dem rechten Display](docs/images/ice4-cab.jpg)
+
+![BR 101 mit der EBuLa](docs/images/br101-cab.jpg)
+
 ## Voraussetzungen
 - Train Sim World 7 (PC: Xbox/Game Pass, Steam oder Epic) und eines der oben genannten Fahrzeuge
 - **UE4SS** (Lua-Mod-Loader), einmalig – siehe unten

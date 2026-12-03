@@ -15,6 +15,13 @@ An **unofficial** EBuLa (electronic timetable) display for several DB vehicles, 
 
 Other vehicles may work too if the game uses the same EBuLa routine there. This is untested. If you try it, please post a screenshot (and the vehicle name) as an issue on GitHub and I will adapt the look to fit.
 
+## Screenshots
+![EBuLa on the ICE 4 (BR 412)](docs/images/ice4-display.jpg)
+
+![ICE 4 cab with the EBuLa on the right display](docs/images/ice4-cab.jpg)
+
+![BR 101 with the EBuLa](docs/images/br101-cab.jpg)
+
 ## Requirements
 - Train Sim World 7 on PC (Xbox/Game Pass, Steam or Epic) and one of the vehicles above
 - **UE4SS** (Lua mod loader), one-time install
