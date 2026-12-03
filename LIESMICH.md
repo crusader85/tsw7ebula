@@ -54,4 +54,6 @@ Nach einem Wechsel der Außenkamera oder dem Neuladen des Szenarios baut sich di
 ## Haftung und Lizenz
 Inoffizielle Fan-Mod, nicht mit Dovetail Games oder der Deutschen Bahn verbunden. Nutzung auf eigene Verantwortung, ohne Gewähr. Es werden keine Spieldateien verändert oder weitergegeben; die Mod liest nur Spielwerte und zeichnet auf dem EBuLa-Display. Siehe `LICENSE.txt`.
 
-Gefällt dir die Mod? Freiwillige Unterstützung ist willkommen (Link im Download-Beitrag) – die Mod bleibt kostenlos.
+Gefällt dir die Mod? Freiwillige Unterstützung ist willkommen – die Mod bleibt kostenlos.
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-unterst%C3%BCtzen-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/crusader85)
