@@ -42,6 +42,6 @@ Relative kilometres; only nearby locations are reported by the game; tested only
 ## Disclaimer
 Unofficial fan mod, not affiliated with Dovetail Games or Deutsche Bahn. Use at your own risk, no warranty. No game files are modified or redistributed. See `LICENSE.txt`.
 
-Like the mod? Voluntary support is welcome - the mod stays free.
+If you like the mod, I would be happy about a coffee or so - completely voluntary, the mod stays free.
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/crusader85)
