@@ -1,4 +1,4 @@
--- EBuLa fuer mehrere Fahrzeuge (BR 412 ICE 4, BR 101, ICE 1 BR 401, S-Bahn BR 430/431) in Train Sim World 7
+-- EBuLa fuer mehrere Fahrzeuge (BR 412 ICE 4, BR 101, ICE 1 BR 401, S-Bahn BR 430/431, BR 442 Talent 2, BR 143) in Train Sim World 7
 -- Inoffizielle Mod, KEIN Original der DB-EBuLa: sie nutzt nur die Daten, die das Spiel liefert.
 -- Bedienung: startet automatisch. Strg+F5 = EBuLa manuell neu aufbauen.
 --            Taste "i" auf der EBuLa (oder Strg+Alt+S) = Signalzeile ein/aus.
@@ -298,6 +298,9 @@ local function getEbulaPage(uw)
     if ps and ps:IsValid() then
         return safe(function() return ps:GetChildAt(0) end, nil)
     end
+    -- Talent 2 (BR 442): das UserWidget ist selbst die Seite (WBP_Talent2_ESF mit Date_text/Time_Text)
+    local dt = safe(function() return uw.Date_text end, nil)
+    if dt and dt:IsValid() then return uw end
     return nil
 end
 
@@ -717,10 +720,14 @@ local E = {
 E.RH = (E.T_BOT - E.T_TOP) / E.NROWS
 
 -- Farbschema je nach Fahrzeug (Standard: Thema oben; ICE 1: eigenes, dunkleres)
+THEMES.talent2 = { BG = { 0.80, 0.80, 0.82 }, BLACK = { 0.0, 0.0, 0.0 },
+                   YELLOW = { 0.87, 0.83, 0.22 }, GREY = { 0.45, 0.45, 0.50 },
+                   ACCENT = { 0.0, 0.0, 0.0 } }
 local function applyTheme(compName)
     local t = THEMES[THEME] or THEMES.classic
     if compName and compName:find("ICE1", 1, true) and THEMES.ice1 then t = THEMES.ice1 end
     if compName and (compName:find("BR430", 1, true) or compName:find("BR431", 1, true)) then t = THEMES.br430 end
+    if compName and (compName:find("BR442", 1, true) or compName:find("Talent", 1, true)) then t = THEMES.talent2 end
     E.BG, E.BLACK, E.YELLOW, E.GREY, E.ACCENT = t.BG, t.BLACK, t.YELLOW, t.GREY, t.ACCENT
     E.isIce1 = (t == THEMES.ice1)
 end
@@ -796,7 +803,7 @@ local function bandValues(data, n)
     for i = 1, n do
         if data.rows[i].km then lastKm = data.rows[i].km end
         local v = speedAt(lastKm, data.speeds)
-        if firstHalt and i > firstHalt and not data.farKnown then v = nil end
+        if firstHalt and i > firstHalt and not data.farKnown and not ebula.hideParent then v = nil end   -- BR 143 / Talent 2: letzte bekannte Begrenzung weiterziehen
         vals[i] = v
     end
     return vals
@@ -815,6 +822,7 @@ local function buildEbula(page, data)
     local root = tree.RootWidget
     local tpl = safe(function() return page.Date end, nil)
     if not (tpl and tpl:IsValid()) then tpl = safe(function() return page.WBP_Date_112.Date end, nil) end
+    if not (tpl and tpl:IsValid()) then tpl = safe(function() return page.Date_text end, nil) end
     if not (tpl and tpl:IsValid()) then
         -- keine Uhr/Datum auf der Seite (z.B. ICE 1): Schrift von einem beliebigen Text des Fahrzeugs borgen
         if not (ebula.fontTpl and safe(function() return ebula.fontTpl:IsValid() end, false)) then
@@ -848,10 +856,24 @@ local function buildEbula(page, data)
     end
 
     local canvas = StaticConstructObject(StaticFindObject("/Script/UMG.CanvasPanel"), tree, uname("EBuLaCanvas2"))
-    local oslot = root:AddChild(canvas)
+    -- Wurzel ist eine InvalidationBox (nur ein Kind, z.B. BR 143): in deren CanvasPanel einhaengen,
+    -- sonst bleibt unsere Flaeche ohne Eltern und der Wachhund baut endlos neu auf
+    local parent = root
+    local rcls = safe(function() return root:GetClass():GetFName():ToString() end, "")
+    if rcls == "InvalidationBox" then
+        local ch = safe(function() return root:GetContent() end, nil)
+        if ch and ch:IsValid() then parent = ch end
+    end
+    local oslot = parent:AddChild(canvas)
+    if parent ~= root then
+        safe(function() oslot:SetAnchors({ Minimum = { X = 0, Y = 0 }, Maximum = { X = 1, Y = 1 } }) return true end)
+        safe(function() oslot:SetOffsets({ Left = 0, Top = 0, Right = 0, Bottom = 0 }) return true end)
+    end
     safe(function() oslot:SetHorizontalAlignment(0) return true end)
     safe(function() oslot:SetVerticalAlignment(0) return true end)
+    print("[EBuLa] Einhaengen in " .. rcls .. "/" .. (parent == root and "Wurzel" or "Inhalt") .. (oslot and " ok" or " FEHLT") .. "\n")
     ebula.canvas, ebula.page = canvas, page
+    ebula.hideParent = (parent ~= root) and parent or nil
     -- Display mit anderer Aufloesung (z.B. ICE 1): Zeichenflaeche auf 640x480 skalieren
     do
         local comp = findEbulaComponent()
@@ -891,14 +913,20 @@ local function buildEbula(page, data)
     addRect(canvas, tree, 0, E.T_TOP, 640, E.T_BOT - E.T_TOP, E.BG)  -- Tabelle
     addRect(canvas, tree, 0, 416, 448, 30, E.YELLOW)    -- Statuszeile
     addRect(canvas, tree, 450, 416, 190, 30, E.BG)
-    if E.isIce1 then addRect(canvas, tree, 0, 446, 640, 34, E.BG) end   -- ICE 1: Rand unten sonst hell
+    if E.isIce1 or ebula.hideParent then addRect(canvas, tree, 0, 446, 640, 34, E.BG) end   -- ICE 1: Rand unten sonst hell
 
     -- Kopfzeile: Zugnr | Titel | Datum | Uhrzeit
     addRect(canvas, tree, 94, 0, 3, 29, B)
     addRect(canvas, tree, 402, 0, 3, 29, B)
     addRect(canvas, tree, 530, 0, 3, 29, B)
     addLabel(canvas, tree, tpl, 48, 4, data.zugnr, { size = 15, bold = true, align = "c" })
-    addLabel(canvas, tree, tpl, 249, 4, data.titel, { size = 15, bold = true, align = "c" })
+    do
+        local tt = tostring(data.titel or "")
+        tt = tt:gsub("%s+[Pp]latform%s*%d*%s*$", ""):gsub("%s+[Bb]ahnsteig%s*%d*%s*$", ""):gsub("%s+[Gg]leis%s*%d*%s*$", "")
+        local okT, tl = pcall(utf8.len, tt)
+        if okT and tl and tl > 32 then tt = tt:sub(1, utf8.offset(tt, 32) - 1) .. "." end
+        addLabel(canvas, tree, tpl, 249, 4, tt, { size = 15, bold = true, align = "c" })
+    end
     ebula.dateText = addLabel(canvas, tree, tpl, 466, 4, "", { size = 15, bold = true, align = "c" })
     ebula.timeText = addLabel(canvas, tree, tpl, 586, 4, "", { size = 15, bold = true, align = "c" })
 
@@ -913,7 +941,7 @@ local function buildEbula(page, data)
     do
         -- Platz zwischen den Linien: ca. 238 px -> Bahnsteig-/Gleis-Zusatz weglassen, Rest kuerzen
         local nh = tostring(data.naechsterHalt or "")
-        nh = nh:gsub("%s+[Bb]ahnsteig%s*%d*%s*$", ""):gsub("%s+[Gg]leis%s*%d*%s*$", "")
+        nh = nh:gsub("%s+[Bb]ahnsteig%s*%d*%s*$", ""):gsub("%s+[Gg]leis%s*%d*%s*$", ""):gsub("%s+[Pp]latform.*$", "")
         if #nh > 24 then nh = nh:sub(1, 23) .. "." end
         addLabel(canvas, tree, tpl, 632, 32, "Nächster Halt: " .. nh, { size = 11, bold = true, align = "r" })
     end
@@ -946,6 +974,7 @@ local function buildEbula(page, data)
         if r.name ~= "" then
             local maxc = math.floor((E.W_NAME - (r.halt and 40 or 12)) / 6.8)
             local nm = r.name
+            if ebula.hideParent then nm = nm:gsub("%s+[Pp]latform.*$", "") end   -- BR 143 / Talent 2: Platzgruende
             local okU, ulen = pcall(utf8.len, nm)
             if okU and ulen and ulen > maxc then
                 nm = nm:sub(1, utf8.offset(nm, maxc) - 1) .. "."
@@ -1006,10 +1035,25 @@ end
 -- Datum/Uhrzeit jede Sekunde aus Dovetails Anzeige uebernehmen
 local function updateClock()
     if not (ebula.page and ebula.page:IsValid()) then return end
+    -- BR 143: Originalelemente der Seite (Uhr, Datum, Tastentexte) unter unserer Flaeche ausblenden (sonst flackert es)
+    if ebula.hideParent and ebula.canvas and ebula.canvas:IsValid() then
+        safe(function()
+            local hp = ebula.hideParent
+            if not hp:IsValid() then return true end
+            local mine = ebula.canvas:GetFullName()
+            for i = 0, hp:GetChildrenCount() - 1 do
+                local ch = hp:GetChildAt(i)
+                if ch and ch:IsValid() and ch:GetFullName() ~= mine and ch:GetVisibility() ~= 1 then ch:SetVisibility(1) end
+            end
+            return true
+        end)
+    end
     local d = safe(function() return ebula.page.Date:GetText():ToString() end, nil)
         or safe(function() return ebula.page.WBP_Date_112.Date:GetText():ToString() end, nil)
+    if not d then d = safe(function() return ebula.page.Date_text:GetText():ToString() end, nil) end
     local t = safe(function() return ebula.page.Time:GetText():ToString() end, nil)
         or safe(function() return ebula.page.WBP_ClockDigital_53.Text:GetText():ToString() end, nil)
+        or safe(function() return ebula.page.Time_Text:GetText():ToString() end, nil)
     if not t then
         -- Seite ohne eigene Uhr (z.B. ICE 1): Uhr-Text eines anderen Displays des Fahrzeugs verwenden
         local cur = ebula.clockTb
@@ -1050,6 +1094,7 @@ local function updateClock()
     end
     if d and ebula.dateText and ebula.dateText:IsValid() then
         local short = d:match(",%s*(.+)$") or d
+        short = short:gsub("(%d)%.(%d%d%d)$", "%1%2")   -- BR 143: "01.02.2.019" -> "01.02.2019"
         if ebula.lastDate ~= short then ebula.lastDate = short ebula.dateText:SetText(FText(short)) end
     end
     if t and ebula.timeText and ebula.timeText:IsValid() then
@@ -1080,7 +1125,7 @@ local function dtStr(dt)   -- FDateTime -> hh:mm:ss
 end
 local function hms(sec)
     if not sec then return "?" end
-    local neg = sec < 0 sec = math.abs(sec)
+    local neg = sec < 0 sec = math.floor(math.abs(sec))
     return string.format("%s%02d:%02d:%02d", neg and "-" or "", sec // 3600 % 24, sec // 60 % 60, sec % 60)
 end
 
@@ -1653,7 +1698,7 @@ local function buildLiveData()
         local sign = rest < 0 and "-" or ""
         rest = math.abs(rest)
         status = string.format("%s an %s  Rest %s%02d:%02d", st.name, fmtTenth(soll),
-            sign, math.floor(rest / 60), rest % 60)
+            sign, math.floor(rest / 60), math.floor(rest % 60))
     end
 
     local speeds = { { from = 0.0, v = cur } }
