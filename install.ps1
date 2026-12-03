@@ -11,10 +11,36 @@ $Src = Join-Path $Here "mod\$ModName"
 
 function Say($t, $c = "White") { Write-Host $t -ForegroundColor $c }
 
+# ---- Steam-Bibliotheken ermitteln (Registry + libraryfolders.vdf) ----
+function Get-SteamLibraries {
+    $libs = @()
+    $steam = $null
+    foreach ($k in @("HKCU:\Software\Valve\Steam", "HKLM:\SOFTWARE\WOW6432Node\Valve\Steam")) {
+        try {
+            $p = Get-ItemProperty -Path $k -ErrorAction Stop
+            foreach ($n in @("SteamPath", "InstallPath")) { if (-not $steam -and $p.$n) { $steam = $p.$n } }
+        } catch { }
+    }
+    if ($steam) {
+        $steam = $steam -replace "/", "\"
+        $libs += (Join-Path $steam "steamapps\common")
+        $vdf = Join-Path $steam "steamapps\libraryfolders.vdf"
+        if (Test-Path $vdf) {
+            foreach ($line in (Get-Content $vdf)) {
+                if ($line -match '"path"\s+"([^"]+)"') {
+                    $libs += (Join-Path ($Matches[1] -replace "\\\\", "\") "steamapps\common")
+                }
+            }
+        }
+    }
+    return ($libs | Select-Object -Unique)
+}
+
 # ---- Spielordner suchen (Ordner, in dem TrainSimWorld-*-Shipping.exe liegt) ----
 function Find-GameDirs {
     $found = @()
     $roots = @()
+    foreach ($l in (Get-SteamLibraries)) { $roots += $l }
     foreach ($d in (Get-PSDrive -PSProvider FileSystem)) {
         $roots += (Join-Path $d.Root "XboxGames")
         $roots += (Join-Path $d.Root "SteamLibrary\steamapps\common")
