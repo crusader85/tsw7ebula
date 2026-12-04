@@ -64,6 +64,9 @@ Relative kilometres; only nearby locations are reported by the game; developed m
 - **Nothing shows:** press Ctrl+F5; check that `ue4ss\UE4SS.log` contains `[EBuLa] v1.0.3 geladen`.
 - **UE4SS console window is annoying:** set `GuiConsoleVisible = 0` in `ue4ss\UE4SS-settings.ini`.
 
+## Credits
+Thanks to **trainsimmer67** for adding support for further vehicles.
+
 ## Disclaimer
 Unofficial fan mod, not affiliated with Dovetail Games or Deutsche Bahn. Use at your own risk, no warranty. No game files are modified or redistributed. See `LICENSE.txt`.
 

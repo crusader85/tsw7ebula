@@ -81,6 +81,9 @@ Nach einem Wechsel der Außenkamera oder dem Neuladen des Szenarios baut sich di
 - **UE4SS-Konsolenfenster stört:** In `ue4ss\UE4SS-settings.ini` den Wert `GuiConsoleVisible = 0` setzen.
 - **Spiel startet nicht mehr nach einem Update:** Mod/UE4SS vorübergehend entfernen (`dwmapi.dll` umbenennen) und auf ein Update warten.
 
+## Mitwirkende
+Danke an **trainsimmer67** für die Unterstützung weiterer Fahrzeuge.
+
 ## Haftung und Lizenz
 Inoffizielle Fan-Mod, nicht mit Dovetail Games oder der Deutschen Bahn verbunden. Nutzung auf eigene Verantwortung, ohne Gewähr. Es werden keine Spieldateien verändert oder weitergegeben; die Mod liest nur Spielwerte und zeichnet auf dem EBuLa-Display. Siehe `LICENSE.txt`.
 
