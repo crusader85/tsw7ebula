@@ -1,4 +1,4 @@
-# EBuLa for Train Sim World 7 (v1.0.2)
+# EBuLa for Train Sim World 7 (v1.0.3)
 
 An **unofficial** EBuLa (electronic timetable) display for several DB vehicles, developed on **Nürnberg – Würzburg** and tested on further routes (see table). It is drawn onto the cab's EBuLa screen, with colours adapted to each vehicle (classic DB EBuLa table).
 
@@ -61,7 +61,7 @@ Double-click `Deinstallieren.bat` (or delete `ue4ss\Mods\EBuLa`). UE4SS stays in
 Relative kilometres; only nearby locations are reported by the game; developed mainly on Nürnberg – Würzburg; text is softer on some displays (e.g. BR 430) and the display resolution cannot be raised; the LZB line only appears where the game provides LZB data (BR 412, BR 101), not on the ICE 1; on multi-track lines vehicle detection may be briefly wrong and corrects itself after a few seconds; game updates may require a mod update.
 
 ## Troubleshooting
-- **Nothing shows:** press Ctrl+F5; check that `ue4ss\UE4SS.log` contains `[EBuLa] v1.0.2 geladen`.
+- **Nothing shows:** press Ctrl+F5; check that `ue4ss\UE4SS.log` contains `[EBuLa] v1.0.3 geladen`.
 - **UE4SS console window is annoying:** set `GuiConsoleVisible = 0` in `ue4ss\UE4SS-settings.ini`.
 
 ## Disclaimer

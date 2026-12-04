@@ -1,4 +1,4 @@
-# EBuLa für Train Sim World 7 (Version 1.0.2)
+# EBuLa für Train Sim World 7 (Version 1.0.3)
 
 Eine **inoffizielle** EBuLa-Anzeige für mehrere DB-Fahrzeuge, entwickelt auf **Nürnberg – Würzburg** und getestet auf weiteren Strecken (siehe Tabelle).
 Sie erscheint auf dem EBuLa-Display im Führerstand, jeweils an die Farben des Fahrzeugs angepasst (klassische DB-EBuLa-Tabelle).
@@ -77,7 +77,7 @@ Nach einem Wechsel der Außenkamera oder dem Neuladen des Szenarios baut sich di
 - Nach Spiel-Updates kann sich intern etwas ändern, dann ist ein Mod-Update nötig.
 
 ## Fehlersuche
-- **Nichts erscheint:** Strg+F5 drücken. Prüfen, ob in `ue4ss\UE4SS.log` die Zeile `[EBuLa] v1.0.2 geladen` steht. Fehlt sie, ist UE4SS oder die Mod nicht korrekt installiert.
+- **Nichts erscheint:** Strg+F5 drücken. Prüfen, ob in `ue4ss\UE4SS.log` die Zeile `[EBuLa] v1.0.3 geladen` steht. Fehlt sie, ist UE4SS oder die Mod nicht korrekt installiert.
 - **UE4SS-Konsolenfenster stört:** In `ue4ss\UE4SS-settings.ini` den Wert `GuiConsoleVisible = 0` setzen.
 - **Spiel startet nicht mehr nach einem Update:** Mod/UE4SS vorübergehend entfernen (`dwmapi.dll` umbenennen) und auf ein Update warten.
 

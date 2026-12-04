@@ -3,7 +3,7 @@
 -- Bedienung: startet automatisch. Strg+F5 = EBuLa manuell neu aufbauen.
 --            Taste "i" auf der EBuLa (oder Strg+Alt+S) = Signalzeile ein/aus.
 -- Debug-Tasten (Dumps, Sonde) nur mit DEBUG = true.
-EBULA_VERSION = "1.0.2"
+EBULA_VERSION = "1.0.3"
 local DEBUG = false
 
 local RADIUS_CM = 600
@@ -149,7 +149,7 @@ local function findEbulaComponent()
         if c:IsValid() then
             local ln = string.lower(c:GetFullName())
             local isE = string.find(ln, "ebula", 1, true)
-                or (string.find(ln, "br101", 1, true) and string.find(ln, "f_display_r", 1, true))
+                or (string.find(ln, "br101", 1, true) and (string.find(ln, "f_display_r", 1, true) or string.find(ln, "b_display_r", 1, true)))   -- BR 101: je Fuehrerstand (F_ vorn, B_ hinten)
                 or (string.find(ln, "766pbzfa", 1, true) and string.find(ln, ".screen3", 1, true))   -- Doppelstock-Steuerwagen: EBuLa ist Screen3
             if isE then
                 local d = 0
@@ -724,13 +724,19 @@ E.RH = (E.T_BOT - E.T_TOP) / E.NROWS
 THEMES.talent2 = { BG = { 0.80, 0.80, 0.82 }, BLACK = { 0.0, 0.0, 0.0 },
                    YELLOW = { 0.87, 0.83, 0.22 }, GREY = { 0.45, 0.45, 0.50 },
                    ACCENT = { 0.0, 0.0, 0.0 } }
+-- BR 440 (Coradia Continental): linkes Display schwarzblau mit weisser Schrift und blauen Akzenten; EBuLa leuchtet heller -> abgedunkelt
+THEMES.br440 = { BG = { 0.0032, 0.0034, 0.0037 }, BLACK = { 0.38, 0.38, 0.39 },
+                 YELLOW = { 0.012, 0.016, 0.026 }, GREY = { 0.050, 0.052, 0.058 },
+                 ACCENT = { 0.030, 0.065, 0.130 } }
 local function applyTheme(compName)
     local t = THEMES[THEME] or THEMES.classic
     if compName and compName:find("ICE1", 1, true) and THEMES.ice1 then t = THEMES.ice1 end
     if compName and (compName:find("BR430", 1, true) or compName:find("BR431", 1, true)) then t = THEMES.br430 end
     if compName and (compName:find("BR442", 1, true) or compName:find("Talent", 1, true)) then t = THEMES.talent2 end
+    if compName and (compName:find("BR440", 1, true) or compName:find("BR_440", 1, true) or compName:find("Coradia", 1, true)) then t = THEMES.br440 end
     E.BG, E.BLACK, E.YELLOW, E.GREY, E.ACCENT = t.BG, t.BLACK, t.YELLOW, t.GREY, t.ACCENT
     E.isIce1 = (t == THEMES.ice1)
+    E.regio = (t == THEMES.br440)
 end
 
 local ebula = { canvas = nil, dateText = nil, timeText = nil, page = nil }
@@ -880,6 +886,10 @@ local function buildEbula(page, data)
         local comp = findEbulaComponent()
         local cfn = comp and safe(function() return comp:GetFullName() end, "") or ""
         applyTheme(cfn)
+        if ebula.lastCfn ~= cfn then
+            ebula.lastCfn = cfn
+            print("[EBuLa] Display: " .. cfn:sub(-100) .. "\n")
+        end
         -- BR 143: Vorder-/Rueckseiten-Display (EbuLa_F / EbuLa_B) liegen am selben Ort -> beide werden gezeichnet und
         -- flackern gegeneinander (Z-Fighting). Das Zwillings-Display ohne unsere Tabelle ausblenden.
         if comp and ebula.hideParent then
@@ -1066,7 +1076,7 @@ local function updateClock()
             "canvas=" .. v(ebula.canvas), "parent=" .. v(par), "grand=" .. v(gp), "page=" .. v(ebula.page),
             "comp=" .. tostring(safe(function() return comp:IsVisible() end, "?")),
             "opac=" .. tostring(safe(function() return ebula.canvas:GetRenderOpacity() end, "?")),
-            "act=" .. tostring(L.active) }, " ")
+            "act=" .. tostring(ebula.hideParent ~= nil) }, " ")
         if st ~= ebula.dbgState then
             ebula.dbgState = st
             print("[EBuLa] ZUSTAND " .. st .. "\n")
@@ -1259,9 +1269,9 @@ local function initLive()
             end
         end
     end
-    if #stops == 0 then return false, "keine Halte im Fahrplan" end
+    -- Szenario ohne Fahrplanhalte (z.B. "An einem Ort anhalten"): trotzdem live, Halt kommt dann aus dem HUD-Ziel
     L.stops = stops
-    L.final = stops[#stops].name
+    L.final = (#stops > 0) and stops[#stops].name or ''
     L.zugnr = safe(function() return best.svc.ServiceNumber:ToString() end, "") 
     if L.zugnr == "" then L.zugnr = "ICE" end
     local now = nowSeconds() or 0
@@ -1550,6 +1560,13 @@ local function buildLiveData()
             if v then dMarker = (unit:lower() == "m") and v / 1000 or v end
         end
     end
+    -- Halt-Ziel des Spiels, das nicht im Fahrplan steht (z.B. "An einem Ort anhalten" ohne Zeit): als naechsten Halt zeigen
+    local hudStop
+    if desc and desc ~= "" and not synced and (hudTm == nil or hudTm == "" or hudTm:find("%-", 1, false)) then
+        local nm = desc:gsub("[%s%-]+$", "")
+        nm = nm:gsub("%s+[Bb]ahnsteig.*$", ""):gsub("%s+[Bb]stg.*$", ""):gsub("%s+[Gg]leis.*$", ""):gsub("%s+[Pp]latform.*$", "")
+        if nm ~= "" then hudStop = { name = nm } end
+    end
     dMarker = dMarker or liveMarker(camLoc)
 
     -- Fahrhilfe
@@ -1685,10 +1702,14 @@ local function buildLiveData()
         return nil
     end
     local st = L.stops[L.idx]
+    if hudStop then
+        local dh = matchStop(hudStop.name)
+        ev[#ev + 1] = { d = dMarker or dh or 1e9, name = hudStop.name, halt = true }
+    end
     if st then
         local dd = matchStop(st.name)
-        if dd then dMarker = dd end
-        ev[#ev + 1] = { d = dMarker or 1e9, name = st.name, an = fmtTenth(st.an), ab = fmtTenth(st.ab), halt = true }
+        if dd and not hudStop then dMarker = dd end
+        ev[#ev + 1] = { d = hudStop and (dd or 1e9) or dMarker or 1e9, name = st.name, an = fmtTenth(st.an), ab = fmtTenth(st.ab), halt = true }
     end
     local laterPlain = {}
     for i = L.idx + 1, #L.stops do
@@ -1729,7 +1750,12 @@ local function buildLiveData()
     -- Statuszeile: Soll-Ankunft und Restzeit
     local status = ""
     local now = nowSeconds()
-    if st and now and (st.an or st.ab) then
+    if hudStop then
+        local dm = dMarker
+        local dt = dm and (dm < 1 and string.format("%d m", math.floor(dm * 1000 + 0.5))
+                           or (string.format("%.1f", dm):gsub("%.", ",") .. " km")) or ""
+        status = hudStop.name .. (dt ~= "" and (" in " .. dt) or "")
+    elseif st and now and (st.an or st.ab) then
         local soll = st.an or st.ab
         local rest = soll - now
         local sign = rest < 0 and "-" or ""
@@ -1750,29 +1776,31 @@ local function buildLiveData()
     return {
         live = true,
         farKnown = farKnown,
-        zugnr = L.zugnr,
-        titel = "nach " .. L.final,
+        zugnr = (E.regio and (L.zugnr == "" or L.zugnr == "ICE")) and "RE" or L.zugnr,
+        titel = "nach " .. ((L.final ~= "") and L.final or (hudStop and hudStop.name or "")),
         status = status,
         rows = rows,
         speeds = speeds,
-        naechsterHalt = st and st.name or "",
+        naechsterHalt = hudStop and hudStop.name or (st and st.name or ""),
         lzb = lzbLive(),
     }
 end
 
 -- Struktur-Schluessel: aendert sich nur, wenn die Tabelle neu aufgebaut werden muss
 -- (Halte, Betriebsstellen, Bandabschnitte). Kilometer und Restzeit laufen separat.
-local function dataKey(d)
+local function dataKey(d, noBand)
     local p = { tostring(d.zugnr), tostring(d.titel), tostring(d.naechsterHalt), tostring(L.showSignal), tostring(d.live) }
     local n = math.min(#d.rows, E.NROWS)
-    local bv = bandValues(d, n)
+    local bv = (not noBand) and bandValues(d, n) or nil
     for i = 1, n do
         local r = d.rows[i]
         p[#p + 1] = (r.km and "k" or "-") .. tostring(r.name) .. (r.halt and "H" or "") ..
-                    tostring(r.an) .. tostring(r.ab) .. tostring(bv[i])
+                    tostring(r.an) .. tostring(r.ab) .. (bv and tostring(bv[i]) or "")
     end
-    local nc = d.speeds[2]
-    p[#p + 1] = nc and tostring(nc.v) or "-"
+    if not noBand then
+        local nc = d.speeds[2]
+        p[#p + 1] = nc and tostring(nc.v) or "-"
+    end
     return table.concat(p, "|")
 end
 
@@ -1826,8 +1854,30 @@ local function liveTick()
         if ok and changed and L.comp and L.comp:IsValid() then safe(function() L.comp:RequestRedraw() return true end) end
         return
     end
-    L.lastKey = key
+    -- Der Neuaufbau erzeugt hunderte Widgets und belastet das Spiel. Aendert sich nur das Geschwindigkeitsband
+    -- (Zeilen gleich), reicht es, Zahlen laufend zu aktualisieren und das Band hoechstens alle 10 s neu zu zeichnen.
+    local nowT = os.clock()
+    local rk = dataKey(data, true)
+    if L.lastKey ~= "" and rk == L.lastRowsKey and nowT - (L.lastBuild or 0) < 10 then
+        local ok, changed = pcall(updateDynamic, data)
+        if ok and changed and L.comp and L.comp:IsValid() then safe(function() L.comp:RequestRedraw() return true end) end
+        return
+    end
+    if DEBUG then
+        local what = ""
+        if rk ~= L.lastRowsKey then
+            local function split(x) local t = {} for w in (x or ""):gmatch("[^|]*") do t[#t + 1] = w end return t end
+            local o, n = split(L.lastRowsKey), split(rk)
+            for i = 1, math.max(#o, #n) do
+                if o[i] ~= n[i] then what = " Feld " .. i .. ": '" .. tostring(o[i]) .. "' -> '" .. tostring(n[i]) .. "'" break end
+            end
+        end
+        print("[EBuLa] Neuaufbau (" .. (rk == L.lastRowsKey and "Band" or "Zeilen") .. ", " ..
+              string.format("%.1f", nowT - (L.lastBuild or nowT)) .. " s seit letztem)" .. what .. "\n")
+    end
+    L.lastKey, L.lastRowsKey, L.lastBuild = key, rk, nowT
     buildEbula(ebula.page, data)
+    if DEBUG then print(string.format("[EBuLa] Aufbau dauerte %.0f ms\n", (os.clock() - nowT) * 1000)) end
     ebula.lastDate, ebula.lastTime = nil, nil
     updateClock()
     if L.comp and L.comp:IsValid() then safe(function() L.comp:RequestRedraw() return true end) end
@@ -1856,6 +1906,8 @@ local function runBuildEbula(auto)
     if auto and data == DEMO2 then return end   -- Autostart nur mit echten Live-Daten
     buildEbula(page, data)
     L.lastKey = data.rows and dataKey(data) or ""
+    L.lastRowsKey = data.rows and dataKey(data, true) or ""
+    L.lastBuild = os.clock()
     ebula.lastDate, ebula.lastTime = nil, nil
     updateClock()
     safe(function() comp:RequestRedraw() return true end)
@@ -2429,6 +2481,100 @@ end
 ---------------------------------------------------------------------------
 local runDump101
 if DEBUG then
+---------------------------------------------------------------------------
+-- Strg+F10: Ausstiegsseiten-Sonde (nur lesen) -> ebula_side_probe.txt
+-- Am besten kurz vor oder in einem Halt ausloesen. Liest alle Felder von Station, Bahnsteigen, Haltemarker
+-- und HUD-Ziel und markiert Namen mit Seite/Tuer/Links/Rechts.
+---------------------------------------------------------------------------
+local function sideProbe()
+    lines = {}
+    local hits = {}
+    log("=== Ausstiegsseiten-Sonde " .. os.date("%Y-%m-%d %H:%M:%S") .. " ===")
+    local pat = { "side", "door", "left", "right", "exit", "tuer", "seite", "platform", "direction", "facing" }
+    local function isHit(n)
+        local l = n:lower()
+        for _, p in ipairs(pat) do if l:find(p, 1, true) then return true end end
+        return false
+    end
+    local function dumpObj(label, obj)
+        if not (obj and safe(function() return obj:IsValid() end, false)) then log(label .. ": ungueltig") return end
+        log(label .. ": " .. safe(function() return obj:GetFullName() end, "?"))
+        local c = safe(function() return obj:GetClass() end, nil)
+        local depth = 0
+        while c and depth < 8 do
+            depth = depth + 1
+            local cn = safe(function() return c:GetFName():ToString() end, "?")
+            if cn == "Object" or cn == "Actor" or cn == "ActorComponent" or cn == "SceneComponent" then break end
+            log("  [" .. cn .. "]")
+            safe(function()
+                c:ForEachProperty(function(p)
+                    local pn = safe(function() return p:GetFName():ToString() end, "?")
+                    local pt = safe(function() return p:GetClass():GetFName():ToString() end, "?")
+                    local v = safe(function() return obj[pn] end, nil)
+                    local vs = (pt:find("Array", 1, true) or pt:find("Struct", 1, true) or pt:find("Map", 1, true)) and "" or str(v)
+                    if pt:find("Array", 1, true) then vs = "n=" .. tostring(arrayCount(v)) end
+                    log("    " .. pn .. " : " .. pt .. (vs ~= "" and (" = " .. vs:sub(1, 80)) or ""))
+                    if isHit(pn) then hits[#hits + 1] = label .. " / " .. cn .. "." .. pn .. " : " .. pt .. " = " .. vs:sub(1, 80) end
+                end)
+                return true
+            end)
+            c = safe(function() return c:GetSuperStruct() end, nil)
+        end
+    end
+    local camLoc = getCameraLocation()
+    -- naechste Stationen
+    local sts, rows = FindAllOf("StationComponent") or {}, {}
+    for _, st in ipairs(sts) do
+        if st:IsValid() then
+            local loc = safe(function() return st:K2_GetComponentLocation() end, nil)
+            rows[#rows + 1] = { o = st, d = (loc and camLoc) and dist(loc, camLoc) / 100000 or 1e9 }
+        end
+    end
+    table.sort(rows, function(a, b) return a.d < b.d end)
+    for i = 1, math.min(2, #rows) do
+        local st = rows[i].o
+        log(string.format("--- Station %d (%.2f km) ---", i, rows[i].d))
+        dumpObj("Station" .. i, st)
+        local np = safe(function() return arrayCount(st.Platforms) end, -1)
+        log("  Platforms: " .. tostring(np))
+        for k = 1, math.min(np, 6) do
+            local pl = safe(function() return st.Platforms[k] end, nil)
+            if pl then
+                log("  -- Platform " .. k .. " --")
+                local sc = safe(function() return pl:GetClass() end, nil) or safe(function() return pl:GetStruct() end, nil)
+                if sc then
+                    safe(function()
+                        sc:ForEachProperty(function(p)
+                            local pn = safe(function() return p:GetFName():ToString() end, "?")
+                            local pt = safe(function() return p:GetClass():GetFName():ToString() end, "?")
+                            local v = safe(function() return pl[pn] end, nil)
+                            local vs = (pt:find("Array", 1, true) or pt:find("Struct", 1, true)) and "" or str(v)
+                            log("    " .. pn .. " : " .. pt .. (vs ~= "" and (" = " .. vs:sub(1, 80)) or ""))
+                            if isHit(pn) then hits[#hits + 1] = "Platform" .. k .. "." .. pn .. " : " .. pt .. " = " .. vs:sub(1, 80) end
+                        end)
+                        return true
+                    end)
+                else
+                    log("    (Felder nicht lesbar) " .. str(pl))
+                end
+            end
+        end
+    end
+    -- Haltemarker und HUD-Ziel
+    local mk = FindFirstOf("ObjectiveMarkerActor")
+    if mk then dumpObj("Marker", mk) end
+    local hud = FindFirstOf("HUDObjectiveWidget_C")
+    if hud then dumpObj("HUDZiel", hud) end
+    local sm = FindFirstOf("StationManagerActor")
+    if sm then dumpObj("StationManager", sm) end
+    log("")
+    log("=== TREFFER (Seite/Tuer/Links/Rechts/Plattform) ===")
+    for _, h in ipairs(hits) do log(h) end
+    log("=== Ende (" .. #hits .. " Treffer) ===")
+    flush("ebula_side_probe.txt")
+end
+if DEBUG then RegisterKeyBind(Key.F10, { ModifierKey.CONTROL }, function() ExecuteInGameThread(function() local ok, e = pcall(sideProbe) if not ok then print("[EBuLa] Sonde-Fehler: " .. tostring(e) .. "\n") end end) end) end
+
 RegisterKeyBind(Key.F8, { ModifierKey.CONTROL }, function() ExecuteInGameThread(runDump) end)
 RegisterKeyBind(Key.F9, { ModifierKey.CONTROL }, function()
     ExecuteInGameThread(function()
