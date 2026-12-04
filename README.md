@@ -15,6 +15,7 @@ An **unofficial** EBuLa (electronic timetable) display for several DB vehicles, 
 | **BR 440 (Coradia Continental)** | Nuremberg – Würzburg (RE10) | in testing: EBuLa with live data works; the look (grey theme) is still being tuned |
 | **BR 143** | Dresden – Cottbus (RE18) | tested: EBuLa with live data and light theme works |
 | **Double-deck cab car (DBpbzfa, 766.2)** | Mannheim – Kaiserslautern | tested: EBuLa with live data works |
+| **Bpmmbdzf 286.3 (cab car)** | S-Bahn Nuremberg (S2) | tested: EBuLa with live data runs |
 | ICE 3 (BR 403) | – | not supported: the train has no EBuLa display in the game |
 
 Other vehicles may work too if the game uses the same EBuLa routine there. This is untested. If you try it, please post a screenshot (and the vehicle name) as an issue on GitHub and I will adapt the look to fit.
