@@ -35,7 +35,7 @@ Other vehicles may work too if the game uses the same EBuLa routine there. This 
 - Tested on: Xbox/Game Pass build with UE4SS v4.0.0. Steam/Epic should work but are untested. No console support.
 
 ## Install
-1. **Install UE4SS** once: download the latest release from <https://github.com/UE4SS-RE/RE-UE4SS/releases> (`UE4SS_v….zip`, not "zDEV") and extract it next to `TrainSimWorld-…-Shipping.exe`:
+1. **Install UE4SS** once: download the latest release from <https://github.com/UE4SS-RE/RE-UE4SS/releases> (`UE4SS_v….zip`, not "zDEV") and extract it next to the game EXE (`TrainSimWorld-…-Shipping.exe` on Xbox, `TrainSimWorld.exe` on Steam):
    - Xbox/Game Pass: `…\XboxGames\Train Sim World- 7\Content\TS2Prototype\Binaries\WinGDK`
    - Steam/Epic: `…\Train Sim World 7\WindowsNoEditor\TS2Prototype\Binaries\Win64`
    You should now see `dwmapi.dll` and a `ue4ss` folder. Start and quit the game once.

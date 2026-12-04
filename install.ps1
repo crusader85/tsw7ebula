@@ -36,7 +36,13 @@ function Get-SteamLibraries {
     return ($libs | Select-Object -Unique)
 }
 
-# ---- Spielordner suchen (Ordner, in dem TrainSimWorld-*-Shipping.exe liegt) ----
+# ---- Spiel-EXE erkennen: Xbox = TrainSimWorld-WinGDK-Shipping.exe, Steam = TrainSimWorld.exe (Win64) ----
+function Get-GameExe($dir) {
+    Get-ChildItem -Path $dir -File -Filter "TrainSimWorld*.exe" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^TrainSimWorld(-[A-Za-z0-9]+-Shipping)?\.exe$' }
+}
+
+# ---- Spielordner suchen (Ordner mit der Spiel-EXE) ----
 function Find-GameDirs {
     $found = @()
     $roots = @()
@@ -51,7 +57,7 @@ function Find-GameDirs {
     foreach ($r in $roots) {
         if (-not (Test-Path $r)) { continue }
         Get-ChildItem -Path $r -Directory -Filter "Train Sim World*" -ErrorAction SilentlyContinue | ForEach-Object {
-            Get-ChildItem -Path $_.FullName -Recurse -Depth 6 -Filter "TrainSimWorld*Shipping.exe" -ErrorAction SilentlyContinue | ForEach-Object {
+            Get-ChildItem -Path $_.FullName -Recurse -Depth 7 -Filter "TrainSimWorld*.exe" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^TrainSimWorld(-[A-Za-z0-9]+-Shipping)?\.exe$' } | ForEach-Object {
                 $found += $_.DirectoryName
             }
         }
@@ -74,14 +80,15 @@ if ($GameDir -eq "") {
         $GameDir = $dirs[[int]$n - 1]
     } else {
         Say "Spielordner nicht automatisch gefunden." Yellow
-        Say "Gib den Ordner an, in dem TrainSimWorld-...-Shipping.exe liegt"
-        Say "(Xbox/Game Pass z.B.: ...\XboxGames\Train Sim World- 7\Content\TS2Prototype\Binaries\WinGDK)"
+        Say "Gib den Ordner an, in dem die Spiel-EXE liegt"
+        Say "(Xbox/Game Pass: ...\XboxGames\Train Sim World- 7\Content\TS2Prototype\Binaries\WinGDK)"
+        Say "(Steam:          ...\steamapps\common\Train Sim World 7\WindowsNoEditor\TS2Prototype\Binaries\Win64)"
         $GameDir = Read-Host "Pfad"
     }
 }
 $GameDir = $GameDir.Trim('"').TrimEnd('\')
-if (-not (Get-ChildItem -Path $GameDir -Filter "TrainSimWorld*Shipping.exe" -ErrorAction SilentlyContinue)) {
-    Say "FEHLER: In '$GameDir' liegt keine TrainSimWorld-Shipping.exe." Red
+if (-not (Get-GameExe $GameDir)) {
+    Say "FEHLER: In '$GameDir' liegt keine Spiel-EXE (TrainSimWorld.exe bzw. TrainSimWorld-...-Shipping.exe)." Red
     exit 1
 }
 Say "Spielordner: $GameDir" Green
@@ -97,7 +104,7 @@ if (-not $ModsDir -and -not $Uninstall) {
     Say "Bitte zuerst installieren (einmalig):"
     Say "  1. https://github.com/UE4SS-RE/RE-UE4SS/releases  -> neueste Version (UE4SS_v*.zip, nicht 'zDEV')"
     Say "  2. ZIP-Inhalt in diesen Ordner entpacken: $GameDir"
-    Say "     (dwmapi.dll und der Ordner 'ue4ss' muessen neben der Shipping.exe liegen)"
+    Say "     (dwmapi.dll und der Ordner 'ue4ss' muessen neben der Spiel-EXE liegen)"
     Say "  3. Spiel einmal starten und wieder beenden, dann diesen Installer erneut ausfuehren."
     exit 1
 }

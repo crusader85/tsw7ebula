@@ -45,7 +45,7 @@ Andere Fahrzeuge können ebenfalls funktionieren, wenn das Spiel dort dieselbe E
 - Konsolen (Xbox Series, PlayStation) werden nicht unterstützt.
 
 ## Installation
-1. **UE4SS installieren** (nur einmal): neueste Version von <https://github.com/UE4SS-RE/RE-UE4SS/releases> laden (Datei `UE4SS_v….zip`, nicht „zDEV") und den Inhalt in den Ordner entpacken, in dem die `TrainSimWorld-…-Shipping.exe` liegt:
+1. **UE4SS installieren** (nur einmal): neueste Version von <https://github.com/UE4SS-RE/RE-UE4SS/releases> laden (Datei `UE4SS_v….zip`, nicht „zDEV") und den Inhalt in den Ordner entpacken, in dem die Spiel-EXE liegt (Xbox: `TrainSimWorld-…-Shipping.exe`, Steam: `TrainSimWorld.exe` im Ordner `Binaries\Win64`):
    - Xbox/Game Pass: `…\XboxGames\Train Sim World- 7\Content\TS2Prototype\Binaries\WinGDK`
    - Steam/Epic: `…\Train Sim World 7\WindowsNoEditor\TS2Prototype\Binaries\Win64`
    Danach liegen dort `dwmapi.dll` und der Ordner `ue4ss`. Das Spiel einmal starten und beenden.
