@@ -3,7 +3,7 @@
 -- Bedienung: startet automatisch. Strg+F5 = EBuLa manuell neu aufbauen.
 --            Taste "i" auf der EBuLa (oder Strg+Alt+S) = Signalzeile ein/aus.
 -- Debug-Tasten (Dumps, Sonde) nur mit DEBUG = true.
-EBULA_VERSION = "1.0.1"
+EBULA_VERSION = "1.0.2"
 local DEBUG = false
 
 local RADIUS_CM = 600
