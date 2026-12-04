@@ -23,6 +23,7 @@ Sie erscheint auf dem EBuLa-Display im Führerstand, jeweils an die Farben des F
 | **BR 442 (Talent 2)** | Raum Dresden – Riesa | in Erprobung: EBuLa mit Live-Daten und hellem Farbschema läuft; die letzte bekannte Begrenzung wird bis zum oberen Tabellenrand weitergezogen |
 | **BR 440 (Coradia Continental)** | Nürnberg – Würzburg (RE10) | in Erprobung: EBuLa mit Live-Daten läuft; das Aussehen (graues Farbschema) wird noch abgestimmt |
 | **BR 143** | Dresden – Cottbus (RE18) | getestet: EBuLa mit Live-Daten und hellem Farbschema läuft |
+| **BR 146.2** | Dresden – Cottbus (RE18) | in Erprobung: EBuLa mit Live-Daten läuft; erscheint auf Display 3 (vorderer und hinterer Führerstand) |
 | **Doppelstock-Steuerwagen (DBpbzfa, 766.2)** | Mannheim – Kaiserslautern | getestet: EBuLa mit Live-Daten läuft |
 | **Bpmmbdzf 286.3 (Steuerwagen)** | S-Bahn Nürnberg (S2) | getestet: EBuLa mit Live-Daten läuft |
 | ICE 3 (BR 403) | – | nicht unterstützt: der Zug hat im Spiel kein EBuLa-Display |

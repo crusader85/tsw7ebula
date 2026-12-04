@@ -14,6 +14,7 @@ An **unofficial** EBuLa (electronic timetable) display for several DB vehicles, 
 | **BR 442 (Talent 2)** | Dresden – Riesa area | in testing: EBuLa with live data and light theme works; the last known speed limit is carried up to the top of the table |
 | **BR 440 (Coradia Continental)** | Nürnberg – Würzburg (RE10) | in testing: EBuLa with live data works; the look (grey theme) is still being tuned |
 | **BR 143** | Dresden – Cottbus (RE18) | tested: EBuLa with live data and light theme works |
+| **BR 146.2** | Dresden – Cottbus (RE18) | in testing: EBuLa with live data runs; shown on display 3 (front and rear cab) |
 | **Double-deck cab car (DBpbzfa, 766.2)** | Mannheim – Kaiserslautern | tested: EBuLa with live data works |
 | **Bpmmbdzf 286.3 (cab car)** | S-Bahn Nürnberg (S2) | tested: EBuLa with live data runs |
 | ICE 3 (BR 403) | – | not supported: the train has no EBuLa display in the game |

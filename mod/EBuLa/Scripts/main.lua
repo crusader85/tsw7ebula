@@ -3,7 +3,7 @@
 -- Bedienung: startet automatisch. Strg+F5 = EBuLa manuell neu aufbauen.
 --            Taste "i" auf der EBuLa (oder Strg+Alt+S) = Signalzeile ein/aus.
 -- Debug-Tasten (Dumps, Sonde) nur mit DEBUG = true.
-EBULA_VERSION = "1.0.3"
+EBULA_VERSION = "1.0.4-test"
 local DEBUG = false
 
 local RADIUS_CM = 600
@@ -151,6 +151,7 @@ local function findEbulaComponent()
             local isE = string.find(ln, "ebula", 1, true)
                 or (string.find(ln, "br101", 1, true) and (string.find(ln, "f_display_r", 1, true) or string.find(ln, "b_display_r", 1, true)))   -- BR 101: je Fuehrerstand (F_ vorn, B_ hinten)
                 or (string.find(ln, "766pbzfa", 1, true) and string.find(ln, ".screen3", 1, true))   -- Doppelstock-Steuerwagen: EBuLa ist Screen3
+                or (string.find(ln, "br146", 1, true) and (string.find(ln, ".f_display_3", 1, true) or string.find(ln, ".b_display_3", 1, true)))   -- BR 146.2: EBuLa auf Display 3 (vorn F_, hinten B_)
             if isE then
                 local d = 0
                 if camLoc then
@@ -736,7 +737,7 @@ local function applyTheme(compName)
     if compName and (compName:find("BR440", 1, true) or compName:find("BR_440", 1, true) or compName:find("Coradia", 1, true)) then t = THEMES.br440 end
     E.BG, E.BLACK, E.YELLOW, E.GREY, E.ACCENT = t.BG, t.BLACK, t.YELLOW, t.GREY, t.ACCENT
     E.isIce1 = (t == THEMES.ice1)
-    E.regio = (t == THEMES.br440)
+    E.regio = (t == THEMES.br440) or (compName ~= nil and compName:find("BR146", 1, true) ~= nil)   -- Regio-Zuege: Zuggattung "RE" statt "ICE"
 end
 
 local ebula = { canvas = nil, dateText = nil, timeText = nil, page = nil }
@@ -1918,8 +1919,10 @@ end
 local autoTick = 0
 local function autoStart()
     autoTick = autoTick + 1
-    if not btnHooked and hookButtons and autoTick % 3 == 0 then pcall(hookButtons) end
-    if not btn101 and hookButtons101 and autoTick % 3 == 0 then pcall(hookButtons101) end
+    -- Tasten-Haken: erst alle 3 s versuchen, nach 20 Fehlversuchen nur noch alle 30 s (Klasse existiert nur bei passendem Fahrzeug)
+    local hookEvery = (autoTick > 60) and 30 or 3
+    if not btnHooked and hookButtons and autoTick % hookEvery == 0 then pcall(hookButtons) end
+    if not btn101 and hookButtons101 and autoTick % hookEvery == 0 then pcall(hookButtons101) end
     if L.active then
         -- Wachhund: Aussenkamera/Szenenwechsel erzeugt das Display neu -> Tabelle ist weg
         if autoTick % 3 ~= 0 then return end
@@ -1948,11 +1951,18 @@ local function autoStart()
     runBuildEbula(true)
 end
 
+-- Der Takt reiht nur dann einen neuen Durchlauf ein, wenn der letzte schon gelaufen ist.
+-- Sonst staut sich beim Laden eines Szenarios (Spielthread blockiert) eine Schlange auf,
+-- die danach auf einmal abgearbeitet wird.
+local tickPending, tickSince = false, 0
 LoopAsync(1000, function()
+    if tickPending and os.clock() - tickSince < 10 then return false end
+    tickPending, tickSince = true, os.clock()
     ExecuteInGameThread(function()
         pcall(updateClock)
         pcall(liveTick)
         pcall(autoStart)
+        tickPending = false
     end)
     return false
 end)
