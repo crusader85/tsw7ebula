@@ -12,6 +12,7 @@ An **unofficial** EBuLa (electronic timetable) display for several DB vehicles, 
 | **ICE 1 (BR 401)** | Frankfurt scenario, Nürnberg – Ingolstadt | tested: own colour theme, display scaled to size, clock from the speedometer display |
 | **S-Bahn BR 430/431** | Frankfurt S-Bahn | in testing: EBuLa with live data and dark theme works; the header clock stays empty there |
 | **BR 442 (Talent 2)** | Dresden – Riesa area | in testing: EBuLa with live data and light theme works; the last known speed limit is carried up to the top of the table |
+| **BR 440 (Coradia Continental)** | Nuremberg – Würzburg (RE10) | in testing: EBuLa with live data works; the look (grey theme) is still being tuned |
 | **BR 143** | Dresden – Cottbus (RE18) | tested: EBuLa with live data and light theme works |
 | **Double-deck cab car (DBpbzfa, 766.2)** | Mannheim – Kaiserslautern | tested: EBuLa with live data works |
 | ICE 3 (BR 403) | – | not supported: the train has no EBuLa display in the game |
@@ -24,6 +25,8 @@ Other vehicles may work too if the game uses the same EBuLa routine there. This 
 ![ICE 4 cab with the EBuLa on the right display](docs/images/ice4-cab.jpg)
 
 ![BR 101 with the EBuLa](docs/images/br101-cab.jpg)
+
+![BR 440 with the EBuLa](docs/images/br440-cab.jpg)
 
 ## Requirements
 - Train Sim World 7 on PC (Xbox/Game Pass, Steam or Epic) and one of the vehicles above

@@ -21,6 +21,7 @@ Sie erscheint auf dem EBuLa-Display im Führerstand, jeweils an die Farben des F
 | **ICE 1 (BR 401)** | Frankfurt-Szenario, Nürnberg – Ingolstadt | getestet: eigenes Farbschema, Display wird auf die Größe angepasst, Uhr aus dem Tacho-Display |
 | **S-Bahn BR 430/431** | Frankfurt S-Bahn | in Erprobung: EBuLa mit Live-Daten und dunklem Farbschema läuft; die Uhr in der Kopfzeile bleibt dort leer |
 | **BR 442 (Talent 2)** | Raum Dresden – Riesa | in Erprobung: EBuLa mit Live-Daten und hellem Farbschema läuft; die letzte bekannte Begrenzung wird bis zum oberen Tabellenrand weitergezogen |
+| **BR 440 (Coradia Continental)** | Nürnberg – Würzburg (RE10) | in Erprobung: EBuLa mit Live-Daten läuft; das Aussehen (graues Farbschema) wird noch abgestimmt |
 | **BR 143** | Dresden – Cottbus (RE18) | getestet: EBuLa mit Live-Daten und hellem Farbschema läuft |
 | **Doppelstock-Steuerwagen (DBpbzfa, 766.2)** | Mannheim – Kaiserslautern | getestet: EBuLa mit Live-Daten läuft |
 | ICE 3 (BR 403) | – | nicht unterstützt: der Zug hat im Spiel kein EBuLa-Display |
@@ -33,6 +34,8 @@ Andere Fahrzeuge können ebenfalls funktionieren, wenn das Spiel dort dieselbe E
 ![ICE-4-Führerstand mit der EBuLa auf dem rechten Display](docs/images/ice4-cab.jpg)
 
 ![BR 101 mit der EBuLa](docs/images/br101-cab.jpg)
+
+![BR 440 mit der EBuLa](docs/images/br440-cab.jpg)
 
 ## Voraussetzungen
 - Train Sim World 7 (PC: Xbox/Game Pass, Steam oder Epic) und eines der oben genannten Fahrzeuge
