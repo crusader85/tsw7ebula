@@ -1,9 +1,9 @@
--- EBuLa fuer mehrere Fahrzeuge (BR 412 ICE 4, BR 101, ICE 1 BR 401, S-Bahn BR 430/431, BR 442 Talent 2, BR 143, Doppelstock-Steuerwagen) in Train Sim World 7
+-- EBuLa fuer mehrere Fahrzeuge (BR 412 ICE 4, BR 101, ICE 1 BR 401, S-Bahn BR 430/431, BR 442 Talent 2, BR 143, BR 146.2, BR 440, BR 423/425, Vectron, Doppelstock-Steuerwagen) in Train Sim World 7
 -- Inoffizielle Mod, KEIN Original der DB-EBuLa: sie nutzt nur die Daten, die das Spiel liefert.
 -- Bedienung: startet automatisch. Strg+F5 = EBuLa manuell neu aufbauen.
 --            Taste "i" auf der EBuLa (oder Strg+Alt+S) = Signalzeile ein/aus.
 -- Debug-Tasten (Dumps, Sonde) nur mit DEBUG = true.
-EBULA_VERSION = "1.0.4-test"
+EBULA_VERSION = "1.0.5"
 local DEBUG = false
 
 local RADIUS_CM = 600
@@ -148,16 +148,19 @@ local function findEbulaComponent()
     for _, c in ipairs(comps) do
         if c:IsValid() then
             local ln = string.lower(c:GetFullName())
-            local isE = string.find(ln, "ebula", 1, true)
-                or (string.find(ln, "br101", 1, true) and (string.find(ln, "f_display_r", 1, true) or string.find(ln, "b_display_r", 1, true)))   -- BR 101: je Fuehrerstand (F_ vorn, B_ hinten)
-                or (string.find(ln, "766pbzfa", 1, true) and string.find(ln, ".screen3", 1, true))   -- Doppelstock-Steuerwagen: EBuLa ist Screen3
-                or (string.find(ln, "br146", 1, true) and (string.find(ln, ".f_display_3", 1, true) or string.find(ln, ".b_display_3", 1, true)))   -- BR 146.2: EBuLa auf Display 3 (vorn F_, hinten B_)
-            if isE then
-                local d = 0
-                if camLoc then
-                    d = safe(function() return dist(c:K2_GetComponentLocation(), camLoc) end, 1e9)
+            local d = camLoc and safe(function() return dist(c:K2_GetComponentLocation(), camLoc) end, 1e9) or 0
+            -- auf 400 cm begrenzen, damit nicht der hintere Fuehrerstand erwischt wird (Idee: Heinz Kossok)
+            if d <= 400 then
+                local isE = string.find(ln, "ebula", 1, true)
+                    or (string.find(ln, "br101", 1, true) and (string.find(ln, "f_display_r", 1, true) or string.find(ln, "b_display_r", 1, true)))   -- BR 101: je Fuehrerstand (F_ vorn, B_ hinten)
+                    or (string.find(ln, "766pbzfa", 1, true) and string.find(ln, ".screen3", 1, true))   -- Doppelstock-Steuerwagen: EBuLa ist Screen3
+                    or (string.find(ln, "br146", 1, true) and (string.find(ln, ".f_display_3", 1, true) or string.find(ln, ".b_display_3", 1, true)))   -- BR 146.2: EBuLa auf Display 3 (vorn F_, hinten B_)
+                    or string.find(ln, "screen_baseline3_f", 1, true)   -- Heinz: Vectron / BR 423,425 (ungeprueft)
+                    or string.find(ln, "dra_display_f_3", 1, true)      -- Heinz (ungeprueft)
+                    or string.find(ln, "display_3_f", 1, true)          -- Heinz (ungeprueft)
+                if isE then
+                    if not best or d < bestD then best, bestD = c, d end
                 end
-                if not best or d < bestD then best, bestD = c, d end
             end
         end
     end
@@ -729,12 +732,17 @@ THEMES.talent2 = { BG = { 0.80, 0.80, 0.82 }, BLACK = { 0.0, 0.0, 0.0 },
 THEMES.br440 = { BG = { 0.0032, 0.0034, 0.0037 }, BLACK = { 0.38, 0.38, 0.39 },
                  YELLOW = { 0.012, 0.016, 0.026 }, GREY = { 0.050, 0.052, 0.058 },
                  ACCENT = { 0.030, 0.065, 0.130 } }
+-- BR 423/425 (S-Bahn): linkes Display ist weiss/hellgrau mit schwarzer Schrift und gelb-ochrefarbenen Balken (Werte geschaetzt, ungeprueft)
+THEMES.br423 = { BG = { 0.82, 0.82, 0.83 }, BLACK = { 0.0, 0.0, 0.0 },
+                 YELLOW = { 0.60, 0.60, 0.62 }, GREY = { 0.45, 0.45, 0.48 },
+                 ACCENT = { 0.50, 0.36, 0.02 } }
 local function applyTheme(compName)
     local t = THEMES[THEME] or THEMES.classic
     if compName and compName:find("ICE1", 1, true) and THEMES.ice1 then t = THEMES.ice1 end
     if compName and (compName:find("BR430", 1, true) or compName:find("BR431", 1, true)) then t = THEMES.br430 end
     if compName and (compName:find("BR442", 1, true) or compName:find("Talent", 1, true)) then t = THEMES.talent2 end
     if compName and (compName:find("BR440", 1, true) or compName:find("BR_440", 1, true) or compName:find("Coradia", 1, true)) then t = THEMES.br440 end
+    if compName and (compName:find("BR423", 1, true) or compName:find("BR425", 1, true) or compName:find("BR_423", 1, true) or compName:find("BR_425", 1, true)) then t = THEMES.br423 end
     E.BG, E.BLACK, E.YELLOW, E.GREY, E.ACCENT = t.BG, t.BLACK, t.YELLOW, t.GREY, t.ACCENT
     E.isIce1 = (t == THEMES.ice1)
     E.regio = (t == THEMES.br440) or (compName ~= nil and compName:find("BR146", 1, true) ~= nil)   -- Regio-Zuege: Zuggattung "RE" statt "ICE"
@@ -1107,6 +1115,22 @@ local function updateClock()
         local cur = ebula.clockTb
         local curTx = (cur and safe(function() return cur:IsValid() end, false)) and safe(function() return cur:GetText():ToString() end, nil) or nil
         if curTx then curTx = curTx:gsub("^(%d%d)%s(%d%d)%s(%d%d)$", "%1:%2:%3") end
+        -- Uhr aus dem Rueckfall: steht sie still (> 5 s gleiche Zeit), war es ein falsches Widget -> verwerfen und neu suchen
+        if curTx and ebula.clockFromFallback then
+            if curTx == ebula.lastClockRaw then
+                ebula.clockStuck = (ebula.clockStuck or 0) + 1
+            else
+                ebula.lastClockRaw, ebula.clockStuck = curTx, 0
+            end
+            if ebula.clockStuck >= 5 then
+                ebula.clockBad = ebula.clockBad or {}
+                ebula.clockBad[safe(function() return cur:GetFullName() end, "?")] = true
+                print("[EBuLa] Uhr steht still, verworfen: " .. safe(function() return cur:GetFullName():sub(-80) end, "?") .. "\n")
+                curTx = nil
+                ebula.clockFromFallback, ebula.clockStuck = false, 0
+                ebula.clockFallback, ebula.clockFind = -99, -99
+            end
+        end
         if not curTx or curTx == "00:00:00" then
             ebula.clockTb = nil
             if os.clock() - (ebula.clockFind or -99) > 10 then
@@ -1129,6 +1153,36 @@ local function updateClock()
                             end
                         end
                     end
+                end
+                -- Rueckfall (nur wenn die gezielten Klassen nichts liefern, hoechstens alle 30 s): TextBlock mit "clock" im Namen
+                -- und Zeitformat suchen (Idee: Heinz Kossok, z.B. fuer den Vectron)
+                if not best and os.clock() - (ebula.clockFallback or -99) > 30 then
+                    ebula.clockFallback = os.clock()
+                    local cnt, fc, hudBest, tddBest, anyBest = 0, {}, nil, nil, nil
+                    for _, tb in ipairs(safe(function() return FindAllOf("TextBlock") end, nil) or {}) do
+                        cnt = cnt + 1
+                        if cnt > 6000 then break end
+                        if tb and tb:IsValid() then
+                            local fnr = safe(function() return tb:GetFullName() end, "")
+                            local fnm = fnr:lower()
+                            if fnm:find("clock", 1, true) and not fnm:find("objective", 1, true)
+                               and not (ebula.clockBad and ebula.clockBad[fnr]) then
+                                local tx = safe(function() return tb:GetText():ToString() end, "") or ""
+                                tx = tx:gsub("^(%d%d)%s(%d%d)%s(%d%d)$", "%1:%2:%3")
+                                if tx:match("^%d%d:%d%d:%d%d$") and tx ~= "00:00:00" then
+                                    if #fc < 6 then fc[#fc + 1] = fnr:sub(-60) .. " [" .. tx .. "]" end
+                                    if not anyBest then anyBest = tb end
+                                    if not hudBest and fnm:find("hud", 1, true) then hudBest = tb end
+                                    -- BR 423 (aus dem Log): die echte Uhr haengt am TDD-Display ("..._tdd_page...clock...time")
+                                    if not tddBest and fnm:find("tdd_page", 1, true) then tddBest = tb end
+                                end
+                            end
+                        end
+                    end
+                    best = hudBest or tddBest or anyBest   -- HUD-Uhr bevorzugen (zeigt die Spielzeit)
+                    ebula.clockFromFallback, ebula.clockStuck, ebula.lastClockRaw = (best ~= nil), 0, nil
+                    print("[EBuLa] Uhr-Rueckfall-Kandidaten: " .. table.concat(fc, " | ") .. "\n")
+                    print("[EBuLa] Uhr-Rueckfall: " .. (best and safe(function() return best:GetFullName():sub(-90) end, "?") or "keine") .. "\n")
                 end
                 ebula.clockTb = best
                 print("[EBuLa] Uhr-Kandidaten: " .. table.concat(cands, " | ") .. "\n")
@@ -1216,15 +1270,18 @@ local function initLive()
     local svcName = safe(function() return sm.TimetableServiceName:ToString() end, nil)
     if not svcName then return false, "kein Dienstname" end
     local full = sm:GetFullName()
+    local mapName = full:match("^[^%s]+%s+/([^/]+)/") or ""
     local prefix = full:match("%.([%w_]-)_Objectives") or ""
     local tag = full:match("_(Sc%a)_") or ""
     local best
     local diag = {}
+    local cand = {}   -- Diagnose: alle Definitionen, die den Dienst enthalten, mit Punktzahl
     for pass = 1, 2 do
         local maxN = (pass == 1) and 200 or 5000
         for _, d in ipairs(FindAllOf("RouteTimetableDefinition") or {}) do
             if d:IsValid() then
-                local dn = d:GetFullName():match("%.([%w_]+)$") or ""
+                local dfull = d:GetFullName()
+                local dn = dfull:match("%.([^%.%s]+)$") or dfull:sub(-40)
                 local dsvcs = safe(function() return d.Services end, nil)
                 local n = dsvcs and arrayCount(dsvcs) or 0
                 if pass == 1 then diag[#diag + 1] = dn .. "=" .. n end
@@ -1233,8 +1290,10 @@ local function initLive()
                         local c = safe(function() return dsvcs[i] end, nil)
                         if c and safe(function() return c.Name:ToString() end, "") == svcName then
                             local score = 0
-                            if prefix ~= "" and dn:find(prefix, 1, true) == 1 then score = 2
-                            elseif tag ~= "" and dn:find(tag, 1, true) then score = 1 end
+                            if mapName ~= "" and dfull:find("/" .. mapName .. "/", 1, true) then score = score + 10 end   -- Strecke passt (Heinz)
+                            if prefix ~= "" and dn:find(prefix, 1, true) == 1 then score = score + 2
+                            elseif tag ~= "" and dn:find(tag, 1, true) then score = score + 1 end
+                            if #cand < 8 then cand[#cand + 1] = dn .. "(" .. score .. "," .. n .. " Dienste)" end
                             if not best or score > best.score then best = { score = score, svc = c, name = dn } end
                             break
                         end
@@ -1243,6 +1302,9 @@ local function initLive()
             end
         end
         if best then break end
+    end
+    if best and #cand > 1 then
+        print("[EBuLa] Fahrplan-Kandidaten fuer '" .. tostring(svcName) .. "' (Karte '" .. mapName .. "'): " .. table.concat(cand, " | ") .. " -> gewaehlt " .. best.name .. "\n")
     end
     if not best then
         print("[EBuLa] Fahrplan-Suche: Dienst='" .. tostring(svcName) .. "' Szenario=" .. full:sub(-80)
@@ -1274,7 +1336,10 @@ local function initLive()
     L.stops = stops
     L.final = (#stops > 0) and stops[#stops].name or ''
     L.zugnr = safe(function() return best.svc.ServiceNumber:ToString() end, "") 
-    if L.zugnr == "" then L.zugnr = "ICE" end
+    if L.zugnr == "" then
+        local pfx = svcName:match("^([A-Za-z]+)")   -- Zuggattung aus dem Dienstnamen (Heinz)
+        L.zugnr = (pfx and #pfx <= 4) and pfx:upper() or "ZUG"
+    end
     local now = nowSeconds() or 0
     L.idx = #stops
     for i, st in ipairs(stops) do
@@ -1318,11 +1383,15 @@ local function hudObjective()
     return desc, dist, tm
 end
 
+local function nrm(x)
+    return ((x or ""):lower():gsub("[%-%s]+", " "))
+end
+
 local function syncStopIndex(desc, tm)
-    local dl = (desc or ""):lower()
+    local dl = nrm(desc)
     if dl ~= "" then
         for i, st in ipairs(L.stops) do
-            if dl:find(st.name:lower(), 1, true) == 1 then
+            if dl:find(nrm(st.name), 1, true) == 1 then
                 if L.idx ~= i then print("[EBuLa] Naechster Halt: " .. st.name .. "\n") end
                 L.idx = i
                 return true
@@ -1469,10 +1538,10 @@ local function trackStations()
         local moved0 = (loc and L.tsLoc) and (dist(loc, L.tsLoc) / 100000) or 0
         -- Halte, die das Spiel gerade nicht mehr liefert, aber noch voraus liegen, behalten (klebend)
         local have = {}
-        for _, t in ipairs(raw) do have[t.name:lower()] = true end
+        for _, t in ipairs(raw) do have[nrm(t.name)] = true end
         for _, t in ipairs(L.tsList or {}) do
             local d = t.d - moved0
-            if not have[t.name:lower()] and d > 0.2 and (now - (L.tsAt or 0)) < 120 then
+            if not have[nrm(t.name)] and d > 0.2 and (now - (L.tsAt or 0)) < 120 then
                 raw[#raw + 1] = { name = t.name, d = d }
             end
         end
@@ -1678,10 +1747,10 @@ local function buildLiveData()
     local tsts = trackStations()
     -- Position schlaegt Uhr: der fruehste Fahrplanhalt, der noch voraus liegt, ist der naechste Halt
     for i = 1, (synced and 0 or #L.stops) do   -- Ziel-Anzeige des Spiels hat Vorrang
-        local a = L.stops[i].name:lower()
+        local a = nrm(L.stops[i].name)
         local hit = false
         for _, t in ipairs(tsts) do
-            local b = t.name:lower()
+            local b = nrm(t.name)
             if a == b or a:find(b, 1, true) == 1 or b:find(a, 1, true) == 1 then hit = true break end
         end
         if hit then
@@ -1692,9 +1761,9 @@ local function buildLiveData()
     end
     local used = {}
     local function matchStop(name)
-        local a = name:lower()
+        local a = nrm(name)
         for k, t in ipairs(tsts) do
-            local b = t.name:lower()
+            local b = nrm(t.name)
             if not used[k] and (a == b or a:find(b, 1, true) == 1 or b:find(a, 1, true) == 1) then
                 used[k] = true
                 return t.d
@@ -1778,7 +1847,10 @@ local function buildLiveData()
         live = true,
         farKnown = farKnown,
         zugnr = (E.regio and (L.zugnr == "" or L.zugnr == "ICE")) and "RE" or L.zugnr,
-        titel = "nach " .. ((L.final ~= "") and L.final or (hudStop and hudStop.name or "")),
+        titel = (function()
+            local z = (L.final ~= "") and L.final or (hudStop and hudStop.name or "")
+            return (z ~= "") and ("nach " .. z) or ""   -- ohne bekanntes Ziel kein verwaistes "nach"
+        end)(),
         status = status,
         rows = rows,
         speeds = speeds,
@@ -1917,12 +1989,38 @@ end
 
 -- Autostart: alle 5 s pruefen, ob eine BR-412-EBuLa da ist und Live-Daten vorliegen
 local autoTick = 0
+local wasOutside = false
 local function autoStart()
     autoTick = autoTick + 1
+    -- Strecken- oder Szenariowechsel erkennen und alte Fahrplandaten verwerfen (Heinz; hier nur alle 3 s geprueft)
+    if autoTick % 3 == 0 then
+        local sm = FindFirstOf("ScenarioManagerActor")
+        local smName = (sm and sm:IsValid()) and safe(function() return sm:GetFullName() end, "") or ""
+        if smName ~= "" and smName ~= L.smName then
+            L.smName = smName
+            L.inited, L.active, L.lastKey, L.lastRowsKey, L.tsList, L.stops = false, false, "", "", nil, {}
+            ebula.clockTb, ebula.lastClockRaw = nil, nil
+        end
+    end
     -- Tasten-Haken: erst alle 3 s versuchen, nach 20 Fehlversuchen nur noch alle 30 s (Klasse existiert nur bei passendem Fahrzeug)
     local hookEvery = (autoTick > 60) and 30 or 3
     if not btnHooked and hookButtons and autoTick % hookEvery == 0 then pcall(hookButtons) end
     if not btn101 and hookButtons101 and autoTick % hookEvery == 0 then pcall(hookButtons101) end
+    -- Kamera-Wechsel (Aussenkamera <-> Fuehrerstand) sofort erkennen (Heinz)
+    local camLoc = getCameraLocation()
+    if camLoc and L.comp and L.comp:IsValid() then
+        local dc = safe(function() return dist(L.comp:K2_GetComponentLocation(), camLoc) end, 9999)
+        if dc > 350 then
+            wasOutside = true
+            return
+        elseif wasOutside then
+            wasOutside = false
+            L.active = false
+            L.lastKey = ""
+            runBuildEbula(true)
+            return
+        end
+    end
     if L.active then
         -- Wachhund: Aussenkamera/Szenenwechsel erzeugt das Display neu -> Tabelle ist weg
         if autoTick % 3 ~= 0 then return end
@@ -2597,8 +2695,22 @@ end
 -- Strg+F4 (Klassen-Suche) deaktiviert: ForEachUObject in TSW 7 fuehrt zum Absturz.
 RegisterKeyBind(Key.F5, { ModifierKey.CONTROL }, function()
     ExecuteInGameThread(function()
+        L.inited, L.active, L.lastKey, L.lastRowsKey, L.tsList = false, false, "", "", nil
         local ok, err = pcall(runBuildEbula)
         if not ok then print("[EBuLa] Fehler beim Tabellenaufbau: " .. tostring(err) .. "\n") end
+    end)
+end)
+-- F5 allein: EBuLa ein-/ausblenden (Heinz)
+RegisterKeyBind(Key.F5, {}, function()
+    ExecuteInGameThread(function()
+        if ebula.canvas and ebula.canvas:IsValid() then
+            ebula.visible = (ebula.visible == false)
+            safe(function() ebula.canvas:SetVisibility(ebula.visible and 0 or 2) return true end)
+            if L.comp and L.comp:IsValid() then safe(function() L.comp:RequestRedraw() return true end) end
+            print("[EBuLa] Anzeige " .. (ebula.visible and "eingeblendet" or "ausgeblendet") .. "\n")
+        else
+            pcall(runBuildEbula)
+        end
     end)
 end)
 if DEBUG then

@@ -1,9 +1,9 @@
-# EBuLa für Train Sim World 7 (Version 1.0.3)
+# EBuLa für Train Sim World 7 (Version 1.0.5)
 
 Eine **inoffizielle** EBuLa-Anzeige für mehrere DB-Fahrzeuge, entwickelt auf **Nürnberg – Würzburg** und getestet auf weiteren Strecken (siehe Tabelle).
 Sie erscheint auf dem EBuLa-Display im Führerstand, jeweils an die Farben des Fahrzeugs angepasst (klassische DB-EBuLa-Tabelle).
 
-> **Wichtig:** Das ist **nicht die Original-EBuLa** und kein fertiger Streckenfahrplan. Die Mod arbeitet mit den Daten, die das Spiel liefert (Fahrplanhalte, Betriebsstellen im Streckenumfeld, Geschwindigkeitsbeschränkungen voraus, Uhrzeit). Dadurch sind Kilometerangaben **relativ** („in x km"), und es erscheinen nur die Betriebsstellen, die das Spiel meldet – nicht jede Zeile der echten Papier-/Digital-EBuLa.
+> **Wichtig:** Das ist **nicht die Original-EBuLa** und **nicht der echte DB-Fahrplan**. Die Mod nutzt den **Fahrplan und die Streckendaten des Spiels selbst** (Fahrplanhalte, Betriebsstellen im Streckenumfeld, Geschwindigkeitsbeschränkungen voraus, Uhrzeit) und kann deshalb nur zeigen, was das Spiel in dem Moment weiß. Ein 100-%-EBuLa-Gefühl ist damit nicht möglich, und das war auch nie das Ziel: Es soll das Fahren für möglichst viele Spieler ein Stück besser machen. Kilometerangaben sind **relativ** („in x km"), und es erscheinen nur die Betriebsstellen, die das Spiel meldet – nicht jede Zeile der echten Papier-/Digital-EBuLa.
 
 ## Was die EBuLa zeigt
 - Kopf: Zugnummer, Fahrtziel, Datum, Uhrzeit, „Nächster Halt", nächste Geschwindigkeitsänderung („in 2,7 km: 150 km/h")
@@ -21,8 +21,11 @@ Sie erscheint auf dem EBuLa-Display im Führerstand, jeweils an die Farben des F
 | **ICE 1 (BR 401)** | Frankfurt-Szenario, Nürnberg – Ingolstadt | getestet: eigenes Farbschema, Display wird auf die Größe angepasst, Uhr aus dem Tacho-Display |
 | **S-Bahn BR 430/431** | Frankfurt S-Bahn | in Erprobung: EBuLa mit Live-Daten und dunklem Farbschema läuft; die Uhr in der Kopfzeile bleibt dort leer |
 | **BR 442 (Talent 2)** | Raum Dresden – Riesa | in Erprobung: EBuLa mit Live-Daten und hellem Farbschema läuft; die letzte bekannte Begrenzung wird bis zum oberen Tabellenrand weitergezogen |
-| **BR 440 (Coradia Continental)** | Nürnberg – Würzburg (RE10) | in Erprobung: EBuLa mit Live-Daten läuft; das Aussehen (graues Farbschema) wird noch abgestimmt |
-| **BR 143** | Dresden – Cottbus (RE18) | getestet: EBuLa mit Live-Daten und hellem Farbschema läuft |
+| **BR 440 (Coradia Continental)** | Nürnberg – Würzburg (RE10) | getestet: EBuLa mit Live-Daten und grauem Farbschema läuft |
+| **BR 143** | Dresden – Cottbus (RE18), Dresden – Riesa (S1) | getestet: EBuLa mit Live-Daten und hellem Farbschema läuft |
+| **BR 193 (Vectron)** | Güterzug, Ziel Salzburg | in Erprobung: EBuLa mit Live-Daten läuft; die Strecke erscheint schrittweise, so wie das Spiel sie freigibt; Uhr nicht geprüft |
+| **BR 423** | Frankfurt S-Bahn | in Erprobung: EBuLa mit Live-Daten, hellem Farbschema und Uhr läuft |
+| **BR 425** | RE2 Frankfurt | in Erprobung: EBuLa mit Live-Daten und hellem Farbschema läuft; keine Uhr im Display |
 | **BR 146.2** | Dresden – Cottbus (RE18) | in Erprobung: EBuLa mit Live-Daten läuft; erscheint auf Display 3 (vorderer und hinterer Führerstand) |
 | **Doppelstock-Steuerwagen (DBpbzfa, 766.2)** | Mannheim – Kaiserslautern | getestet: EBuLa mit Live-Daten läuft |
 | **Bpmmbdzf 286.3 (Steuerwagen)** | S-Bahn Nürnberg (S2) | getestet: EBuLa mit Live-Daten läuft |
@@ -69,6 +72,7 @@ Nach einem Wechsel der Außenkamera oder dem Neuladen des Szenarios baut sich di
 `Deinstallieren.bat` doppelklicken (oder den Ordner `EBuLa` aus `ue4ss\Mods` löschen). UE4SS bleibt installiert.
 
 ## Bekannte Einschränkungen
+- Die Mod zeigt die Daten des Spiels, nicht den echten DB-Fahrplan. Das Spiel gibt die Strecke oft nur schrittweise preis (z. B. anfangs nur den Startbahnhof, der Rest der Halte erscheint erst, wenn das Signal voraus auf Fahrt steht). Szenarien ohne Fahrplanhalte (z. B. manche Güter- oder Rangierszenarien) zeigen weniger.
 - Kilometer sind relativ zur aktuellen Position, nicht absolut wie auf der echten EBuLa.
 - Nur der Nahbereich liefert Betriebsstellen; weiter entfernte Halte erscheinen mit der Entfernung, die das Spiel-HUD angibt.
 - Entwickelt vor allem auf Nürnberg – Würzburg; andere Strecken und Fahrtrichtungen können Lücken zeigen.
@@ -78,7 +82,7 @@ Nach einem Wechsel der Außenkamera oder dem Neuladen des Szenarios baut sich di
 - Nach Spiel-Updates kann sich intern etwas ändern, dann ist ein Mod-Update nötig.
 
 ## Fehlersuche
-- **Nichts erscheint:** Strg+F5 drücken. Prüfen, ob in `ue4ss\UE4SS.log` die Zeile `[EBuLa] v1.0.3 geladen` steht. Fehlt sie, ist UE4SS oder die Mod nicht korrekt installiert.
+- **Nichts erscheint:** Strg+F5 drücken. Prüfen, ob in `ue4ss\UE4SS.log` die Zeile `[EBuLa] v1.0.5 geladen` steht. Fehlt sie, ist UE4SS oder die Mod nicht korrekt installiert.
 - **UE4SS-Konsolenfenster stört:** In `ue4ss\UE4SS-settings.ini` den Wert `GuiConsoleVisible = 0` setzen.
 - **Spiel startet nicht mehr nach einem Update:** Mod/UE4SS vorübergehend entfernen (`dwmapi.dll` umbenennen) und auf ein Update warten.
 

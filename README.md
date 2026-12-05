@@ -1,8 +1,8 @@
-# EBuLa for Train Sim World 7 (v1.0.3)
+# EBuLa for Train Sim World 7 (v1.0.5)
 
 An **unofficial** EBuLa (electronic timetable) display for several DB vehicles, developed on **Nürnberg – Würzburg** and tested on further routes (see table). It is drawn onto the cab's EBuLa screen, with colours adapted to each vehicle (classic DB EBuLa table).
 
-> **Note:** This is **not the original EBuLa** and not a pre-built route timetable. The mod works with whatever data the game exposes (scheduled stops, nearby stations/junctions, upcoming speed limits, clock). Distances are therefore **relative** ("in x km"), and only locations reported by the game appear.
+> **Note:** This is **not the original EBuLa** and **not the real DB timetable**. It uses the **timetable and route data of the game itself** (scheduled stops, nearby stations/junctions, upcoming speed limits, clock), so it can only show what the game knows at that moment. A 100% real EBuLa feeling is not possible this way, and that was never the goal: the aim is simply to make driving feel better for as many players as possible. Distances are **relative** ("in x km"), and only locations reported by the game appear.
 
 ## Supported vehicles
 | Vehicle | Route (tested) | Status |
@@ -12,8 +12,11 @@ An **unofficial** EBuLa (electronic timetable) display for several DB vehicles, 
 | **ICE 1 (BR 401)** | Frankfurt scenario, Nürnberg – Ingolstadt | tested: own colour theme, display scaled to size, clock from the speedometer display |
 | **S-Bahn BR 430/431** | Frankfurt S-Bahn | in testing: EBuLa with live data and dark theme works; the header clock stays empty there |
 | **BR 442 (Talent 2)** | Dresden – Riesa area | in testing: EBuLa with live data and light theme works; the last known speed limit is carried up to the top of the table |
-| **BR 440 (Coradia Continental)** | Nürnberg – Würzburg (RE10) | in testing: EBuLa with live data works; the look (grey theme) is still being tuned |
-| **BR 143** | Dresden – Cottbus (RE18) | tested: EBuLa with live data and light theme works |
+| **BR 440 (Coradia Continental)** | Nürnberg – Würzburg (RE10) | tested: EBuLa with live data and grey theme works |
+| **BR 143** | Dresden – Cottbus (RE18), Dresden – Riesa (S1) | tested: EBuLa with live data and light theme works |
+| **BR 193 (Vectron)** | Freight, ending in Salzburg | in testing: EBuLa with live data works; the route appears step by step as the game reveals it; clock not verified |
+| **BR 423** | Frankfurt S-Bahn | in testing: EBuLa with live data, light theme and clock works |
+| **BR 425** | RE2 Frankfurt | in testing: EBuLa with live data and light theme works; no clock in the display |
 | **BR 146.2** | Dresden – Cottbus (RE18) | in testing: EBuLa with live data runs; shown on display 3 (front and rear cab) |
 | **Double-deck cab car (DBpbzfa, 766.2)** | Mannheim – Kaiserslautern | tested: EBuLa with live data works |
 | **Bpmmbdzf 286.3 (cab car)** | S-Bahn Nürnberg (S2) | tested: EBuLa with live data runs |
@@ -59,10 +62,10 @@ After switching to the outside camera and back, or reloading a scenario, it rebu
 Double-click `Deinstallieren.bat` (or delete `ue4ss\Mods\EBuLa`). UE4SS stays installed.
 
 ## Known limitations
-Relative kilometres; only nearby locations are reported by the game; developed mainly on Nürnberg – Würzburg; text is softer on some displays (e.g. BR 430) and the display resolution cannot be raised; the LZB line only appears where the game provides LZB data (BR 412, BR 101), not on the ICE 1; on multi-track lines vehicle detection may be briefly wrong and corrects itself after a few seconds; game updates may require a mod update.
+The mod shows the game's data, not the real DB timetable. The game often reveals the route only step by step (for example, only the start station at first, and the rest of the stops once the signal ahead clears). Scenarios without scheduled stops (e.g. some freight or shunting scenarios) show less. Relative kilometres; only nearby locations are reported by the game; developed mainly on Nürnberg – Würzburg; text is softer on some displays (e.g. BR 430) and the display resolution cannot be raised; the LZB line only appears where the game provides LZB data (BR 412, BR 101), not on the ICE 1; on multi-track lines vehicle detection may be briefly wrong and corrects itself after a few seconds; game updates may require a mod update.
 
 ## Troubleshooting
-- **Nothing shows:** press Ctrl+F5; check that `ue4ss\UE4SS.log` contains `[EBuLa] v1.0.3 geladen`.
+- **Nothing shows:** press Ctrl+F5; check that `ue4ss\UE4SS.log` contains `[EBuLa] v1.0.5 geladen`.
 - **UE4SS console window is annoying:** set `GuiConsoleVisible = 0` in `ue4ss\UE4SS-settings.ini`.
 
 ## Credits
